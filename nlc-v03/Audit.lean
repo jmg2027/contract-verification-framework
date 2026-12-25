@@ -5,6 +5,7 @@ import SlidingWindowU3
 import MailboxFencing
 import SpecBisim
 import Track3ClosedLoop
+import Track1RandomPareto
 
 #print axioms T4v3.sound
 #print axioms T4v3.safety
@@ -49,3 +50,10 @@ import Track3ClosedLoop
 #print axioms Track3ClosedLoop.closed_loop_sum_ceiling
 #print axioms Track3ClosedLoop.closed_loop_trivial_collapse
 #print axioms Track3ClosedLoop.closed_loop_pareto_attained
+
+#print axioms Track1RandomPareto.Tier2Ctrl.tier2_w_le_3_has_cost3_invariant
+#print axioms Track1RandomPareto.Tier2Ctrl.tier2_cannot_beat_w3
+#print axioms Track1RandomPareto.Tier2Ctrl.tier2_w_le_3_forces_nominal_ge_3
+#print axioms Track1RandomPareto.tier3_die6_nominal_and_adaptive_break_3
+#print axioms Track1RandomPareto.tier3_near_sqrt3_nominal_bound
+#print axioms Track1RandomPareto.tier3_near_sqrt3_oblivious_w_breaks_3

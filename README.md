@@ -2,7 +2,7 @@
 
 > **AI가 코드를 작성하는 시대에, 사람이 줄 단위 코드 리뷰 없이도 시스템의 안전성과 비용을 어떻게 믿을 수 있는가?**
 >
-> **Lean 4 0공리 형식 증명 (441개 정리)** ↔ **Rust / Kani CBMC 순수 코어 (6개 하네스 · 전이표 전수 동치)** ↔ **실제 macOS APFS/SQLite/XNU 결함 주입 (12종 · `nlc_strict_fullfsync` VFS · `tree.lock` 고아 손자 가드)** ↔ **다중 요청 Primal–Dual 비용·펜싱·닫힌 루프 기억 이론**을 하나의 양방향 폐루프로 연결한 계약 우선(Contract-First) 검증 프레임워크입니다.
+> **Lean 4 0공리 형식 증명 (447개 정리)** ↔ **Rust / Kani CBMC 순수 코어 (6개 하네스 · 전이표 전수 동치)** ↔ **실제 macOS APFS/SQLite/XNU 결함 주입 (12종 · `nlc_strict_fullfsync` VFS · `tree.lock` 고아 손자 가드)** ↔ **다중 요청 Primal–Dual 비용·펜싱·닫힌 루프·확률 Moore 파레토 자원 분리 이론**을 하나의 양방향 폐루프로 연결한 계약 우선(Contract-First) 검증 프레임워크입니다.
 
 ---
 
@@ -29,7 +29,7 @@ flowchart TD
     A1["1막 · 원형 이론 (RollingMemory_v2)\n제한 기억 b비트 제어기 & 계약 실현 가능성\nLean 4 386개 정리 · 공리 0"]
     A2["2막 · 방법론 전환 & OS 계약 연역 (nlc-v02)\n'실패 열거' → '공식 인터페이스 약속(G-first) 연역'\nU4 보고 진행성 · Lock-Before-Read · 비대칭 F_FULLFSYNC\nLean 4 18개 정리 · 공리 0 · 오류 주입 6/6"]
     A3["3막 · 실제 macOS 접지 & 실측 (ref-impl)\nRust 순수 코어(Kani 6/6) + 번들 SQLite · 커스텀 strict VFS · tree.lock\n12종 SIGKILL/고아 손자/VFS 폴백 차단 결함 주입 · APFS 실측(41~66배)"]
-    A4["4막 · 실측 피드백 → 다중 요청 통합 이론 (nlc-v03)\nT4v3 (ε-slack + 전역 Dual + α-BWC) · SpecBisim · Track 3 닫힌 루프(16규칙)\nAPFS 실측(갭 ≤ 71 µs) · 쿼터 라우팅(1비트 28% 절감) · U3 · POSIX link() 묘비\nLean 4 37개 정리 · 공리 0 · 의미론적 오류 주입 9/9"]
+    A4["4막 · 실측 피드백 → 다중 요청·확률 파레토 통합 이론 (nlc-v03)\nT4v3 (ε-slack + Dual + α-BWC) · SpecBisim · Track 3 닫힌 루프 · Track 1 W=3 자원 분리\nAPFS(갭 ≤ 71 µs) · 쿼터(1비트 28% 절감) · U3 · POSIX link() 묘비 · 3층 W ≤ 2.4756\nLean 4 43개 정리 · 공리 0 · 의미론적 오류 주입 10/10"]
     A5["5막 · 실제 운영 코드 감사 검증\n연역한 규약을 실제 로컬 데몬 & 파일박스 비동기 워커에 적용\n→ 시스템 libsqlite3 치환, 멀티스레드 fork(), 미펜싱 영수증 덮어쓰기 등 실전 결함 12건 적발"]
 
     A1 -->|"질문: '호출자 보고(U4)'와 실제 OS를 넣으면?"| A2
@@ -76,7 +76,7 @@ flowchart TD
 2. **다중 워커 WAL 초기화 경합 (물리 규약 #5)**: 이미 WAL·테이블이 존재하는데 매 커넥션마다 `PRAGMA journal_mode=WAL`·`CREATE TABLE`을 실행하면 동시 워커에서 실제 `SQLITE_BUSY`가 발생 → 읽기 선확인 + 전 PRAGMA 재시도 루프로 해결.
 3. **macOS XNU `posix_spawn`(`fdcopy`→`fdexec`) 일시 락 유지 (물리 규약 #6)**: 멀티스레드 호스트에서 타 스레드가 `posix_spawn` 중이면 `O_CLOEXEC` 락 FD를 `close()`해도 수 ms간 커널 참조가 남는 현상을 병렬 테스트에서 포착 → `Drop`은 언와인드 안전을 위해 `close()`만 수행하고, 확정된 비스폰 해제 경로에서만 명시적 `guard.unlock_and_close()`(`flock(LOCK_UN)`)를 호출하도록 분리.
 
-### 4막. 실측치를 이론에 역주입 & 다중 요청 확장 — [`nlc-v03/`](nlc-v03/) *(37개 Lean 정리 · 공리 0)*
+### 4막. 실측치를 이론에 역주입 & 다중 요청 확장 — [`nlc-v03/`](nlc-v03/) *(43개 Lean 정리 · 공리 0)*
 3막의 실측치와 운영 환경의 비동기 요구를 다시 0공리 Lean 4로 끌어올렸습니다:
 - **`T4v3` 범용 검증기 ([`T4v3Cert.lean`](nlc-v03/T4v3Cert.lean))**: `v2`의 13자리 분모 폭발을 **$\epsilon$-slack 짧은 분모**로 해결하고, **Lean 내부 $\alpha$-BWC 무한 지평 지배**와 **전역 Bellman/LP Dual 하한 (임의 메모리 타입 `M`에 대한 최적성 갭)**을 증명.
 - **Mac Studio APFS 다중 요청 인증 ([`MultiReqMacOS.lean`](nlc-v03/MultiReqMacOS.lean))**: 실측치 탑재 결과 0비트 Schema C가 전지적 무한 메모리 하한(`26,106 µs`) 대비 **`71 µs`(< 0.28%)** 이내이며, **명목 크래시 0%에서도 0.01% 오염률**에서 Schema B를 무한 지평 엄격 지배.
@@ -85,6 +85,7 @@ flowchart TD
 - **무서버 파일박스 POSIX `link()` 묘비 프로토콜 ([`MailboxFencing.lean`](nlc-v03/MailboxFencing.lean))**: 로컬 `flock`과 달리 네트워크 비동기 워커에는 수용측 단조 에포크 펜싱이 필수이며, 상시 펜스 서버가 없는 파일 기반 메일박스에서는 `rename()`(덮어쓰기) 대신 `link()`(`EEXIST`) 묘비 경쟁으로 **전 에포크 단일 승자($R \le 1$) 및 영수증 불변성**이 성립함을 증명.
 - **기계적 Lean ↔ Rust 전이표 전수 동치 ([`SpecBisim.lean`](nlc-v03/SpecBisim.lean))**: `lean --run SpecBisim.lean` 진리표를 `nlc-core`의 단위 테스트 및 Kani 하네스와 교차 검증해 명세-구현 번역 괴리를 닫음.
 - **Track 3 닫힌 루프 동적 쓰기-보존 한계 ([`Track3ClosedLoop.lean`](nlc-v03/Track3ClosedLoop.lean))**: 모든 16개 결정론적 1비트 갱신 규칙을 무한 지평 마르코프 체인으로 완전 분류 — 1스텝 정적 착시(`keep` = `5/6`)가 닫힌 루프에서 `1/2`로 붕괴하며, **4개 패리티 계열 규칙만이 유일한 보존 상한 `(2/3, 5/6)`**, 2개 덮어쓰기 규칙이 `(1/2, 1)`(합 `≤ 3/2`), 나머지 10개 규칙이 `(1/2, 1/2)`로 붕괴함을 공리 0으로 증명.
+- **Track 1 2비트 확률 Moore `W = 3` 자원 분리 정리 쌍 ([`Track1RandomPareto.lean`](nlc-v03/Track1RandomPareto.lean))**: `RollingMemory_v2/T1Random.md`의 미해결 `W = 3` 경계 문제를 완전히 해소 — **2층(독립 확률 갱신 ⊥ 독립 출력)**은 순수 `Nat` 반대부호 항등식(`q1Num + u00*d1 = q0Num + u01*d0`)에 의해 3주기(`0*`, `1*`, `(01)*`)만으로 **`W_obliv ≥ 3`** 및 **`W_obliv ≤ 3 ⇒ E ≥ 3`** 벽에 완전히 막히는 반면, **3층(결합 추첨 · 정본 Moore 표 분포)**은 6면 주사위 4표만으로 **적응적 적대자 상대로도 `W_adapt ≤ 59/21 ≈ 2.81 < 3`** (`E ≤ 67/27`), 5표 등화기로는 2조각 볼록 신념 잠재함수를 통해 **모든 비적응적 입력열에서 `W_obliv ≤ 557/225 ≈ 2.4756 << 3`** (`E ≤ 1477/600`, `2√3 - 1 ≈ 2.4641` 근접)으로 `W = 3` 벽을 돌파함을 공리 0으로 증명.
 
 ### 5막. 실제 운영 시스템 감사로 가치 입증 (익명화 사례)
 이론과 참조 구현에서 도출한 6대 물리 규약과 $\mathcal{G}_{\text{mailbox}}$ 공리를 실제 운영 중인 로컬 Rust 데몬과 파일 기반 비동기 워커에 대조하자, **테스트를 통과하던 실운영 코드에서 Critical/High 결함 12건**이 즉시 적발됐습니다:
@@ -99,11 +100,11 @@ flowchart TD
 
 | 디렉토리 / 파일 | 역할 | 핵심 검증 결과 |
 | :--- | :--- | :--- |
-| [`REPORT.md`](REPORT.md) | 무맥락 외부 리뷰어용 종합 기술 리포트 (v1.3 Public) | 기호 정의 · 증명 경계 · 자가 식별 Attack Surface 완비 |
+| [`REPORT.md`](REPORT.md) | 무맥락 외부 리뷰어용 종합 기술 리포트 (v1.4 Public) | 기호 정의 · 증명 경계 · 자가 식별 Attack Surface 완비 |
 | [`RollingMemory_v2/`](RollingMemory_v2/) | Layer 0 원형 이론 (`RollingMemory`, `T4.certify`, `NL2Contract v0.1`) | Lean 4.16.0 & 4.33.1 **386/386 공리 0** |
 | [`nlc-v02/`](nlc-v02/) | Layer 1 macOS 계약 연역 (`U4`, Lock-Before-Read, Split-Brain 금지, 전칭 복구) | Lean 4.16.0 & 4.33.1 **18/18 공리 0**, 오류 주입 6/6 |
 | [`ref-impl/`](ref-impl/) | Layer 2 Rust 참조 구현 (`nlc-core` + `nlc-macos-ref`) & APFS 벤치마크 | `clippy -D warnings` 0, **Kani 6/6 (21/21 cover)**, 12종 결함 주입 15/15 PASS |
-| [`nlc-v03/`](nlc-v03/) | Layer 3 다중 요청·닫힌 루프 이론 (`T4v3`, APFS·쿼터 플랜트, `U3`, `link()` 묘비, `SpecBisim`, `Track3ClosedLoop`) | Lean 4.16.0 & 4.33.1 **37/37 공리 0**, 의미론적 오류 주입 9/9 |
+| [`nlc-v03/`](nlc-v03/) | Layer 3 다중 요청·닫힌 루프·확률 파레토 이론 (`T4v3`, APFS·쿼터 플랜트, `U3`, `link()` 묘비, `SpecBisim`, `Track3ClosedLoop`, `Track1RandomPareto`) | Lean 4.16.0 & 4.33.1 **43/43 공리 0**, 의미론적 오류 주입 10/10 |
 
 ---
 
@@ -115,7 +116,7 @@ flowchart TD
 # 1. Layer 1 (nlc-v02): Lean 4.16.0 & 4.33.1, 18/18 0공리, 6/6 오류 주입 거부
 ./nlc-v02/verify.sh
 
-# 2. Layer 3 (nlc-v03): Lean 4.16.0 & 4.33.1, 37/37 0공리, SpecBisim 교차 검증, 9/9 의미론적 오류 주입 거부
+# 2. Layer 3 (nlc-v03): Lean 4.16.0 & 4.33.1, 43/43 0공리, SpecBisim 교차 검증, 10/10 의미론적 오류 주입 거부
 ./nlc-v03/verify.sh
 
 # 3. Layer 2 (ref-impl): 포맷 · 엄격 린트 · 12종 macOS 결함 주입 테스트 · Kani Tier 3 (6/6 · 21/21 cover)
