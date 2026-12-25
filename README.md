@@ -109,6 +109,7 @@ flowchart TD
 
 | 디렉토리 / 파일 | 역할 | 핵심 검증 결과 |
 | :--- | :--- | :--- |
+| [`paper/`](paper/) | 학술 논문 원고 2편 (영문 LaTeX `.tex`/`.bib` + 한국어 학술판 `.md`) | Paper 1 (1비트 확률 Moore $2\sqrt{3}-1$ · $\gamma$ 상전이) & Paper 2 ($\mathcal{G}$-first OS 계약 연역 ↔ APFS/Kani/실운영 감사 폐루프) |
 | [`REPORT.md`](REPORT.md) | 무맥락 외부 리뷰어용 종합 기술 리포트 (v1.7 Public) | 기호 정의 · 증명 경계 · 자가 식별 Attack Surface 완비 |
 | [`RollingMemory_v2/`](RollingMemory_v2/) | Layer 0 원형 이론 (`RollingMemory`, `T4.certify`, `NL2Contract v0.1`) | Lean 4.16.0 & 4.33.1 **386/386 공리 0** |
 | [`nlc-v02/`](nlc-v02/) | Layer 1 macOS 계약 연역 (`U4`, Lock-Before-Read, Split-Brain 금지, 전칭 복구) | Lean 4.16.0 & 4.33.1 **18/18 공리 0**, 오류 주입 6/6 |
