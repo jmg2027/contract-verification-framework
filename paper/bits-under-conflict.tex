@@ -193,15 +193,15 @@ Using the shared parity update $q' = x \land \neg q$ with per-step randomized re
 
 \begin{figure}[t]
 \centering
-\begin{tikzpicture}[x=2.6cm, y=1.55cm, >=Stealth, every node/.style={font=\footnotesize}]
+\begin{tikzpicture}[x=2.6cm, y=2.2cm, >=Stealth, every node/.style={font=\footnotesize}]
   % Axes: W on horizontal (2.3 to 5.45 -> shift by -2.3), E on vertical (2.0 to 3.45 -> shift by -2.0)
   \draw[->, thick] (0, 0) -- (3.15, 0) node[right, font=\small] {$W$ (worst-case)};
   \draw[->, thick] (0, 0) -- (0, 1.45) node[above, font=\small] {$E$ (nominal)};
 
   % Ticks on W axis: 3 -> 0.7, 4 -> 1.7, 5 -> 2.7
   \foreach \w/\lbl in {0.7/3, 1.7/4, 2.7/5} {
-    \draw (\w, -0.04) -- (\w, 0.04);
-    \node[below] at (\w, -0.05) {$\lbl$};
+    \draw (\w, -0.03) -- (\w, 0.03);
+    \node[below] at (\w, -0.04) {$\lbl$};
   }
   % Ticks on E axis: 7/3=2.333 -> 0.333, 8/3=2.667 -> 0.667, 3 -> 1.00
   \foreach \e/\lbl in {0.333/{7/3}, 0.667/{8/3}, 1.00/3} {
@@ -209,9 +209,9 @@ Using the shared parity update $q' = x \land \neg q$ with per-step randomized re
     \node[left] at (-0.05, \e) {$\lbl$};
   }
 
-  % Nominal floor E = 7/3 dashed line (clean empty band y in [0, 0.333] below)
+  % Nominal floor E = 7/3 dashed line (clean band below y=0.333)
   \draw[dashed, gray!75] (0, 0.333) -- (2.95, 0.333);
-  \node[below right, text=gray!75!black] at (0.06, 0.31) {Random nominal floor $E \ge 7/3$};
+  \node[below right, text=gray!75!black] at (0.06, 0.30) {Random nominal floor $E \ge 7/3$};
 
   % Deterministic Pareto line: P3(3,3) -> (0.7, 1.0), P2(8/3,4) -> (1.7, 0.667), P1(7/3,5) -> (2.7, 0.333)
   \draw[thick, red!75!black] (0.7, 1.00) -- (1.7, 0.667) -- (2.7, 0.333);
@@ -230,11 +230,13 @@ Using the shared parity update $q' = x \land \neg q$ with per-step randomized re
   \fill[red!75!black] (1.7, 0.667) circle (2.2pt) node[above right] {$P_2(\tfrac{8}{3}, 4)$};
   \fill[red!75!black] (2.7, 0.333) circle (2.2pt) node[above] {$P_1(\tfrac{7}{3}, 5)$};
 
+  % Q and R labels strictly above the dashed line y=0.333
   \fill[blue!75!black] (1.367, 0.556) circle (2.4pt);
-  \node[below left, text=blue!75!black, align=right] at (1.35, 0.58) {$Q(\tfrac{23}{9}, \tfrac{11}{3})$\\beats both coords of $P_2$};
+  \node[anchor=east, text=blue!75!black, align=right] at (1.28, 0.52)
+    {$Q(\tfrac{23}{9}, \tfrac{11}{3})$\\beats both coords of $P_2$};
 
   \fill[blue!75!black] (1.7, 0.50) circle (2.4pt);
-  \node[below, text=blue!75!black] at (1.78, 0.48) {$R(\tfrac{5}{2}, 4)$};
+  \node[anchor=north, text=blue!75!black] at (1.78, 0.47) {$R(\tfrac{5}{2}, 4)$};
 
   % Legend
   \node[anchor=west, align=left, draw=gray!50, fill=white, inner sep=3pt] at (1.62, 1.22) {
