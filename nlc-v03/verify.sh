@@ -27,7 +27,7 @@ strip_comments() {
   ' "$1"
 }
 
-for f in T4v3Cert.lean MultiReqMacOS.lean QuotaCooldownPlant.lean SlidingWindowU3.lean MailboxFencing.lean SpecBisim.lean Track3ClosedLoop.lean Track1RandomPareto.lean Track1RandomLowerBound.lean Track1LowerBoundCert.lean Audit.lean; do
+for f in T4v3Cert.lean MultiReqMacOS.lean QuotaCooldownPlant.lean SlidingWindowU3.lean MailboxFencing.lean SpecBisim.lean Track3ClosedLoop.lean Track1RandomPareto.lean Track1RandomLowerBound.lean Track1LowerBoundCert.lean Track1GammaPhase.lean Audit.lean; do
   if strip_comments "$SRC/$f" | grep -En '\b(sorry|admit|axiom|native_decide|unsafe|implemented_by|extern)\b' >/dev/null 2>&1; then
     echo "FAIL: forbidden token found in $f"
     exit 1
@@ -42,22 +42,22 @@ run_version() {
   trap 'rm -rf "$tmp"' EXIT
 
   # 2. Clean build with -DwarningAsError=true
-  for m in T4v3Cert MultiReqMacOS QuotaCooldownPlant SlidingWindowU3 MailboxFencing SpecBisim Track3ClosedLoop Track1RandomPareto Track1RandomLowerBound Track1LowerBoundCert; do
+  for m in T4v3Cert MultiReqMacOS QuotaCooldownPlant SlidingWindowU3 MailboxFencing SpecBisim Track3ClosedLoop Track1RandomPareto Track1RandomLowerBound Track1LowerBoundCert Track1GammaPhase; do
     LEAN_PATH="$tmp" "$lean_bin" -DwarningAsError=true -o "$tmp/${m}.olean" "$SRC/${m}.lean"
   done
 
-  # 3. Axiom audit: all 54 public theorems must have 0 axioms
+  # 3. Axiom audit: all 63 public theorems must have 0 axioms
   audit_out="$tmp/audit.txt"
   LEAN_PATH="$tmp" "$lean_bin" "$SRC/Audit.lean" > "$audit_out"
   total="$(wc -l < "$audit_out" | tr -d ' ')"
   zero_ax="$(grep -c 'does not depend on any axioms$' "$audit_out" || true)"
-  if [ "$total" != "54" ] || [ "$zero_ax" != "54" ]; then
-    echo "FAIL ($ver): expected 54/54 zero-axiom theorems, got $zero_ax/$total"
+  if [ "$total" != "63" ] || [ "$zero_ax" != "63" ]; then
+    echo "FAIL ($ver): expected 63/63 zero-axiom theorems, got $zero_ax/$total"
     cat "$audit_out"
     rm -rf "$tmp"
     exit 1
   fi
-  echo "[OK] Lean $ver: 10 modules clean (0 warnings), 54/54 public theorems 0 axioms"
+  echo "[OK] Lean $ver: 11 modules clean (0 warnings), 63/63 public theorems 0 axioms"
 
   # 4. Mechanical Lean <-> Rust Bisimulation Truth-Table Cross-Check (`lean --run SpecBisim.lean`)
   bisim_out="$(LEAN_PATH="$tmp" "$lean_bin" --run "$SRC/SpecBisim.lean")"
@@ -77,7 +77,7 @@ TRANSITIONS=0,1,0,0,0,0,0,1,0,1,0,0,0,1,0,0,0,0,0,0,0,0,0,0,0"
   fi
   echo "[OK] Lean $ver: SpecBisim truth table matches nlc-core (5 recovery + 25 transition entries)"
 
-  # 5. Semantic negative mutation tests (11 mutations; EVERY ONE preserves syntax/arity and must fail proof!)
+  # 5. Semantic negative mutation tests (13 mutations; EVERY ONE preserves syntax/arity and must fail proof!)
   # M1: Mutate Schema C upper bound 26177 -> 26176 (below exact 26176.47)
   sed 's/high    := 26177/high    := 26176/' "$SRC/MultiReqMacOS.lean" > "$tmp/M1.lean"
   if LEAN_PATH="$tmp" "$lean_bin" "$tmp/M1.lean" >/dev/null 2>&1; then
@@ -144,7 +144,19 @@ TRANSITIONS=0,1,0,0,0,0,0,1,0,1,0,0,0,1,0,0,0,0,0,0,0,0,0,0,0"
     echo "FAIL ($ver): M11 mutation unexpectedly passed"; rm -rf "$tmp"; exit 1
   fi
 
-  echo "[OK] Lean $ver: 11/11 semantic negative mutations rejected"
+  # M12: Mutate ProdValidFrom retry TTL from strict `ts < tF + ttl` to `ts ≤ tF + ttl`
+  sed 's/ts < tF + ttl ∧ ProdValidFrom/ts ≤ tF + ttl ∧ ProdValidFrom/' "$SRC/SlidingWindowU3.lean" > "$tmp/M12.lean"
+  if LEAN_PATH="$tmp" "$lean_bin" "$tmp/M12.lean" >/dev/null 2>&1; then
+    echo "FAIL ($ver): M12 mutation unexpectedly passed"; rm -rf "$tmp"; exit 1
+  fi
+
+  # M13: Mutate Track1GammaPhase 75% deterministic ceiling 72 -> 71 (below exact 3/4 parity rate)
+  sed 's/2 \* (72 + h q xp)/2 * (71 + h q xp)/' "$SRC/Track1GammaPhase.lean" > "$tmp/M13.lean"
+  if LEAN_PATH="$tmp" "$lean_bin" "$tmp/M13.lean" >/dev/null 2>&1; then
+    echo "FAIL ($ver): M13 mutation unexpectedly passed"; rm -rf "$tmp"; exit 1
+  fi
+
+  echo "[OK] Lean $ver: 13/13 semantic negative mutations rejected"
   rm -rf "$tmp"
   trap - EXIT
 }

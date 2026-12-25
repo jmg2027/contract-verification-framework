@@ -8,6 +8,7 @@ import Track3ClosedLoop
 import Track1RandomPareto
 import Track1RandomLowerBound
 import Track1LowerBoundCert
+import Track1GammaPhase
 
 #print axioms T4v3.sound
 #print axioms T4v3.safety
@@ -36,6 +37,10 @@ import Track1LowerBoundCert
 
 #print axioms SlidingWindowU3.sliding_window_safe
 #print axioms SlidingWindowU3.sliding_window_age_K_unsafe
+#print axioms SlidingWindowU3.prod_ledger_readonly_ttl_safe
+#print axioms SlidingWindowU3.prod_ledger_pinned_active_never_reexecutes
+#print axioms SlidingWindowU3.prod_ledger_backpressure_never_evicts_unexpired
+#print axioms SlidingWindowU3.prod_ledger_force_evict_unsafe
 
 #print axioms MailboxFencing.without_fencing_stale_overwrite_unsafe
 #print axioms MailboxFencing.with_monotonic_fencing_no_stale_overwrite
@@ -72,3 +77,9 @@ import Track1LowerBoundCert
 
 #print axioms Track1LowerBoundCert.tier3_obliv_lower_bound
 #print axioms Track1LowerBoundCert.tier3_pareto_sandwich
+
+#print axioms Track1GammaPhase.det_gamma_le_quarter_univ_optimal
+#print axioms Track1GammaPhase.det_hybrid_beats_universal_and_pure_spec
+#print axioms Track1GammaPhase.rand_gamma_ge_half_univ_eliminated
+#print axioms Track1GammaPhase.rand_shatters_det_quarter_wall
+#print axioms Track1GammaPhase.rand_gamma_lt_half_all_three_routes_active
