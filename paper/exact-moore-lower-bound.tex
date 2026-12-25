@@ -63,7 +63,7 @@ We prove four main results, \emph{every one of which is mechanically verified in
   \item \textbf{Closed-Loop Write--Preserve Trichotomy:} Across all $16$ deterministic 1-bit update rules in infinite-horizon closed loop, the static 1-step illusion ($\mathsf{keep}$ attaining $5/6$) collapses to $1/2$; exactly $4$ alternating-reset (parity) rules uniquely attain the closed-loop preservation ceiling $(\Ppres, \Pwrite) = (2/3, 5/6)$, $2$ overwrite rules attain $(1/2, 1)$, and the remaining $10$ rules collapse to $(1/2, 1/2)$.
   \item \textbf{Sharp Randomization Resource Separation ($W = 3$ Barrier):} At symmetric costs $(1,3,5)$, independent randomization of update and readout (\emph{Tier~2}) is provably trapped at $\Wobliv \ge 3$ (and $\Wobliv \le 3 \Rightarrow E \ge 3$) via a pure-$\N$ opposite-sign identity on $\{0^*, 1^*, (01)^*\}$. By contrast, \emph{joint} per-step table randomization (\emph{Tier~3}, still purely Moore) shatters $W = 3$: a 6-sided die ($D=6$, 4 tables) achieves $E \le 67/27 \approx 2.4815$ and \emph{adaptive} $\Wadapt \le 59/21 \approx 2.8095 < 3$, while a 5-table equalizer ($D=30$) achieves $E \le 1477/600 \approx 2.4617$ and oblivious $\Wobliv \le 557/225 \approx 2.4756 \ll 3$.
   \item \textbf{Complete $\gamma$-Phase Diagram for General Costs $(a, u, b)$:} Parametrizing by the break-even ratio $\gamma = (u-a)/(b-a) \in (0,1)$, deterministic controllers (all $144$ tables) cannot beat pure universal fallback whenever $\gamma \le 1/4$ (exact $75\%$ conditional hit ceiling), exhibit an intermediate hybrid parity regime for $1/4 < \gamma < 3/8$, and switch to specialized dominance above $3/8$. Under Tier~3 randomization, a 2-table mixture shatters the deterministic $1/4$ wall for \emph{every} $\gamma > 0$, universal fallback is provably redundant for $\gamma \ge 1/2$, and all three routes plus 1-bit memory remain strictly active throughout $0 < \gamma < 1/2$.
-  \item \textbf{Exact Irrational Global Lower Bound $\Wobliv^* \ge 2\sqrt{3}-1$ over $\DeltaSimp^{63}$:} Every valid Tier~3 randomized 2-state Moore controller $d \in \DeltaSimp^{63}$ suffers exact stationary cost at least $2\sqrt{3}-1 \approx 2.4641016\ldots$ on at least one of the six canonical blocking cycles $\SigSix = \{0^*, 1^*, (01)^*, (001)^*, (011)^*, (0011)^*\}$ (where the non-Sturmian cycle $0011$ is required both in the local $(-,+)$ quadrant around $p^*$ and to block orientation-reversing controllers with $s_0 < 0$ or $s_1 < 0$). Stated purely in $\N$ as $12\,\mathrm{den}^2 \le (\mathrm{cost} + \mathrm{den})^2$, our zero-axiom proof overcomes the curvature wall of first-order affine arithmetic by combining \emph{exact local $\Zsqrt$ polynomial algebra} on $B_{\mathrm{loc}}(1/128)$ around the minimizer $p^* = (0, \tfrac{3-\sqrt{3}}{2}, 1-\tfrac{1}{\sqrt{3}}, \tfrac{3-\sqrt{3}}{2})$ with a \emph{verified second-order Taylor model} ($4\times 4$ Hessian plus diagonal quadratic completion) exterior branch-and-bound certificate ($1{,}603$ exterior leaves across $326$ kernel \code{rfl} chunks).
+  \item \textbf{Exact Irrational Global Lower Bound $\Wobliv^* \ge 2\sqrt{3}-1$ over $\DeltaSimp^{63}$:} Every valid Tier~3 randomized 2-state Moore controller $d \in \DeltaSimp^{63}$ suffers exact stationary cost at least $2\sqrt{3}-1 \approx 2.4641016\ldots$ on at least one of the six canonical blocking cycles $\SigSix = \{0^*, 1^*, (01)^*, (001)^*, (011)^*, (0011)^*\}$ (where the non-Sturmian cycle $0011$ is required both in one local quadrant around $p^*$ and to block orientation-reversing controllers with $s_0 < 0$ or $s_1 < 0$). Stated purely in $\N$ as $12\,\mathrm{den}^2 \le (\mathrm{cost} + \mathrm{den})^2$, our zero-axiom proof overcomes the curvature wall of first-order affine arithmetic by combining \emph{exact local $\Zsqrt$ polynomial algebra} on $B_{\mathrm{loc}}(1/128)$ around the minimizer $p^* = (0, \tfrac{3-\sqrt{3}}{2}, 1-\tfrac{1}{\sqrt{3}}, \tfrac{3-\sqrt{3}}{2})$ with a \emph{verified second-order Taylor model} ($4\times 4$ Hessian plus diagonal quadratic completion) exterior branch-and-bound certificate ($1{,}603$ exterior leaves across $326$ kernel \code{rfl} chunks).
 \end{enumerate}
 \end{abstract}
 
@@ -232,7 +232,7 @@ For every Tier~2 controller,
 \[
   q_1 + u_{00} d_1 \;=\; u_{00} D + u_{01} D \;=\; q_0 + u_{01} d_0.
 \]
-Consequently, $(y_{1^*} - y_{0^*})$ and $(y_{(01)^*, 1} - y_{(01)^*, 0})$ always carry opposite signs relative to the readout slope $(z_1 - z_0)$.
+Consequently, $(y_{1^*} - y_{0^*})$ and $(y_{(01)^*, 1} - y_{(01)^*, 0})$ always carry the same sign, so the target-aligned belief differences $(y_{1^*} - y_{0^*})$ (where $x_{t-1} = x_t$) and $(y_{(01)^*, 0} - y_{(01)^*, 1})$ (where $x_{t-1} = 1 - x_t$) carry opposite signs relative to the readout slope $(z_1 - z_0)$.
 \end{lemma}
 
 \begin{theorem}[Tier 2 $W = 3$ Barrier; \code{Track1RandomPareto}]
@@ -282,33 +282,33 @@ Generalizing from symmetric costs $(1,3,5)$ ($\gamma=1/2$) to arbitrary integer 
 
 \begin{figure}[t]
 \centering
-\begin{tikzpicture}[scale=0.92, every node/.style={font=\small}]
+\begin{tikzpicture}[scale=0.92, every node/.style={font=\footnotesize}]
   % Deterministic bar
-  \node[anchor=east, align=right, font=\small\bfseries] at (-0.25, 1.35) {Deterministic\\(144 tables)};
-  \fill[gray!25] (0, 1.05) rectangle (2.5, 1.65);
-  \fill[blue!20] (2.5, 1.05) rectangle (3.75, 1.65);
-  \fill[orange!25] (3.75, 1.05) rectangle (10.0, 1.65);
-  \draw[thick] (0, 1.05) rectangle (10.0, 1.65);
-  \draw[thick] (2.5, 1.05) -- (2.5, 1.65);
-  \draw[thick] (3.75, 1.05) -- (3.75, 1.65);
-  \node at (1.25, 1.35) {Pure $\mathsf{univ}$ opt.};
-  \node at (3.125, 1.35) {Hybrid};
-  \node at (6.875, 1.35) {Pure 2-specialized beats $\mathsf{univ}$ \& Hybrid ($E$)};
+  \node[anchor=east, align=right, font=\small\bfseries] at (-0.25, 1.55) {Deterministic\\(144 tables)};
+  \fill[gray!25] (0, 1.15) rectangle (2.5, 1.95);
+  \fill[blue!20] (2.5, 1.15) rectangle (3.75, 1.95);
+  \fill[orange!25] (3.75, 1.15) rectangle (10.0, 1.95);
+  \draw[thick] (0, 1.15) rectangle (10.0, 1.95);
+  \draw[thick] (2.5, 1.15) -- (2.5, 1.95);
+  \draw[thick] (3.75, 1.15) -- (3.75, 1.95);
+  \node[align=center] at (1.25, 1.55) {Pure $\mathsf{univ}$\\optimal};
+  \node at (3.125, 1.55) {Hybrid};
+  \node[align=center] at (6.875, 1.55) {Pure 2-specialized beats\\$\mathsf{univ}$ \& Hybrid ($E$)};
 
   % Randomized bar
-  \node[anchor=east, align=right, font=\small\bfseries] at (-0.25, 0.35) {Randomized\\Tier~3 ($\DeltaSimp^{143}$)};
-  \fill[teal!22] (0, 0.05) rectangle (5.0, 0.65);
-  \fill[red!18] (5.0, 0.05) rectangle (10.0, 0.65);
-  \draw[thick] (0, 0.05) rectangle (10.0, 0.65);
-  \draw[thick] (5.0, 0.05) -- (5.0, 0.65);
-  \node at (2.5, 0.35) {All 3 routes + 1-bit active ($E<u$, $\Wadapt < \frac{a+b}{2}$)};
-  \node at (7.5, 0.35) {$\mathsf{univ}$ eliminated ($\mathrm{elimUniv}$ never hurts)};
+  \node[anchor=east, align=right, font=\small\bfseries] at (-0.25, 0.40) {Randomized\\Tier~3 ($\DeltaSimp^{143}$)};
+  \fill[teal!22] (0, 0.0) rectangle (5.0, 0.80);
+  \fill[red!18] (5.0, 0.0) rectangle (10.0, 0.80);
+  \draw[thick] (0, 0.0) rectangle (10.0, 0.80);
+  \draw[thick] (5.0, 0.0) -- (5.0, 0.80);
+  \node[align=center] at (2.5, 0.40) {All 3 routes + 1-bit active\\($E<u$, $\Wadapt < \frac{a+b}{2}$)};
+  \node[align=center] at (7.5, 0.40) {$\mathsf{univ}$ eliminated\\($\mathrm{elimUniv}$ never hurts)};
 
   % Axis
-  \draw[->, thick] (0, -0.35) -- (10.3, -0.35) node[right] {$\gamma = \frac{u-a}{b-a}$};
+  \draw[->, thick] (0, -0.35) -- (10.3, -0.35) node[right, font=\small] {$\gamma = \frac{u-a}{b-a}$};
   \foreach \x/\lbl in {0/0, 2.5/\tfrac{1}{4}, 3.75/\tfrac{3}{8}, 5.0/\tfrac{1}{2}, 10.0/1} {
     \draw[thick] (\x, -0.45) -- (\x, -0.25);
-    \node[below] at (\x, -0.45) {$\lbl$};
+    \node[below, font=\small] at (\x, -0.45) {$\lbl$};
   }
 \end{tikzpicture}
 \caption{Complete verified cost-phase diagram for 1-bit post-transition Moore controllers over arbitrary integer costs $a < u < b$. Every boundary ($\gamma = 1/4, 3/8, 1/2$) is proved with zero axioms in \code{Track1GammaPhase.lean}.}
@@ -526,7 +526,7 @@ We transparently separate what is mechanically proved from remaining open direct
   \item \textbf{General memory budgets and tail constraints:} Extending the exact irrational lower bound to $b \ge 2$ bits ($|Q| \ge 4$), asymmetric cost ratios $\gamma \in (0, 1/2)$, or per-request variance/CVaR constraints (where universal fallback retains zero-variance advantage even for $\gamma \ge 1/2$) is a natural next frontier.
 \end{itemize}
 
-In summary, a single 1-bit post-transition Moore latch with two specialized routes and one universal fallback exhibits an extraordinarily rich, sharp mathematical theory---from a closed-loop write--preserve trichotomy and a Tier~2/Tier~3 randomization wall, through an exact four-threshold $\gamma$-phase diagram, to the exact irrational global lower bound $2\sqrt{3}-1$---now sealed in Lean~4 with zero axioms.
+In summary, a single 1-bit post-transition Moore latch with two specialized routes and one universal fallback exhibits an extraordinarily rich, sharp mathematical theory---from a closed-loop write--preserve trichotomy and a Tier~2/Tier~3 randomization wall, through an exact three-threshold ($\gamma = 1/4, 3/8, 1/2$) phase diagram, to the exact irrational global lower bound $2\sqrt{3}-1$---now sealed in Lean~4 with zero axioms.
 
 \bibliographystyle{plain}
 \bibliography{references}
