@@ -60,10 +60,10 @@ Unlike standard pre-transition or Mealy finite-state predictors---which solve 1-
 
 We prove four main results, \emph{every one of which is mechanically verified in Lean~4 with zero axiom dependencies} (no \code{propext}, no \code{Classical.choice}, no \code{Quot.sound}, no \code{native\_decide}, and no \code{Mathlib} real numbers) on both Lean~4.16.0 and Lean~4.33.1:
 \begin{enumerate}[leftmargin=1.5em,itemsep=2pt]
-  \item \textbf{Closed-Loop Write--Preserve Trichotomy:} Across all $16$ deterministic 1-bit update rules in infinite-horizon closed loop, the static 1-step illusion ($\mathsf{keep}$ attaining $5/6$) collapses to $1/2$; exactly $4$ parity-family rules uniquely attain the closed-loop preservation ceiling $(\Ppres, \Pwrite) = (2/3, 5/6)$, $2$ overwrite rules attain $(1/2, 1)$, and the remaining $10$ rules collapse to $(1/2, 1/2)$.
+  \item \textbf{Closed-Loop Write--Preserve Trichotomy:} Across all $16$ deterministic 1-bit update rules in infinite-horizon closed loop, the static 1-step illusion ($\mathsf{keep}$ attaining $5/6$) collapses to $1/2$; exactly $4$ alternating-reset (parity) rules uniquely attain the closed-loop preservation ceiling $(\Ppres, \Pwrite) = (2/3, 5/6)$, $2$ overwrite rules attain $(1/2, 1)$, and the remaining $10$ rules collapse to $(1/2, 1/2)$.
   \item \textbf{Sharp Randomization Resource Separation ($W = 3$ Barrier):} At symmetric costs $(1,3,5)$, independent randomization of update and readout (\emph{Tier~2}) is provably trapped at $\Wobliv \ge 3$ (and $\Wobliv \le 3 \Rightarrow E \ge 3$) via a pure-$\N$ opposite-sign identity on $\{0^*, 1^*, (01)^*\}$. By contrast, \emph{joint} per-step table randomization (\emph{Tier~3}, still purely Moore) shatters $W = 3$: a 6-sided die ($D=6$, 4 tables) achieves $E \le 67/27 \approx 2.4815$ and \emph{adaptive} $\Wadapt \le 59/21 \approx 2.8095 < 3$, while a 5-table equalizer ($D=30$) achieves $E \le 1477/600 \approx 2.4617$ and oblivious $\Wobliv \le 557/225 \approx 2.4756 \ll 3$.
   \item \textbf{Complete $\gamma$-Phase Diagram for General Costs $(a, u, b)$:} Parametrizing by the break-even ratio $\gamma = (u-a)/(b-a) \in (0,1)$, deterministic controllers (all $144$ tables) cannot beat pure universal fallback whenever $\gamma \le 1/4$ (exact $75\%$ conditional hit ceiling), exhibit an intermediate hybrid parity regime for $1/4 < \gamma < 3/8$, and switch to specialized dominance above $3/8$. Under Tier~3 randomization, a 2-table mixture shatters the deterministic $1/4$ wall for \emph{every} $\gamma > 0$, universal fallback is provably redundant for $\gamma \ge 1/2$, and all three routes plus 1-bit memory remain strictly active throughout $0 < \gamma < 1/2$.
-  \item \textbf{Exact Irrational Global Lower Bound $\Wobliv^* \ge 2\sqrt{3}-1$ over $\DeltaSimp^{63}$:} Every valid Tier~3 randomized 2-state Moore controller $d \in \DeltaSimp^{63}$ suffers exact stationary cost at least $2\sqrt{3}-1 \approx 2.4641016\ldots$ on at least one of the six canonical blocking cycles $\SigSix = \{0^*, 1^*, (01)^*, (001)^*, (011)^*, (0011)^*\}$ (where direction-reversing affine belief maps activate the non-Sturmian cycle $0011$). Stated purely in $\N$ as $12\,\mathrm{den}^2 \le (\mathrm{cost} + \mathrm{den})^2$, our zero-axiom proof overcomes the curvature wall of first-order affine arithmetic by combining \emph{exact local $\Zsqrt$ polynomial algebra} on $B_{\mathrm{loc}}(1/128)$ around the minimizer $p^* = (0, \tfrac{3-\sqrt{3}}{2}, 1-\tfrac{1}{\sqrt{3}}, \tfrac{3-\sqrt{3}}{2})$ with a \emph{verified second-order Taylor model} ($4\times 4$ Hessian plus diagonal quadratic completion) exterior branch-and-bound certificate ($1{,}603$ exterior leaves across $326$ kernel \code{rfl} chunks).
+  \item \textbf{Exact Irrational Global Lower Bound $\Wobliv^* \ge 2\sqrt{3}-1$ over $\DeltaSimp^{63}$:} Every valid Tier~3 randomized 2-state Moore controller $d \in \DeltaSimp^{63}$ suffers exact stationary cost at least $2\sqrt{3}-1 \approx 2.4641016\ldots$ on at least one of the six canonical blocking cycles $\SigSix = \{0^*, 1^*, (01)^*, (001)^*, (011)^*, (0011)^*\}$ (where the non-Sturmian cycle $0011$ is required both in the local $(-,+)$ quadrant around $p^*$ and to block orientation-reversing controllers with $s_0 < 0$ or $s_1 < 0$). Stated purely in $\N$ as $12\,\mathrm{den}^2 \le (\mathrm{cost} + \mathrm{den})^2$, our zero-axiom proof overcomes the curvature wall of first-order affine arithmetic by combining \emph{exact local $\Zsqrt$ polynomial algebra} on $B_{\mathrm{loc}}(1/128)$ around the minimizer $p^* = (0, \tfrac{3-\sqrt{3}}{2}, 1-\tfrac{1}{\sqrt{3}}, \tfrac{3-\sqrt{3}}{2})$ with a \emph{verified second-order Taylor model} ($4\times 4$ Hessian plus diagonal quadratic completion) exterior branch-and-bound certificate ($1{,}603$ exterior leaves across $326$ kernel \code{rfl} chunks).
 \end{enumerate}
 \end{abstract}
 
@@ -141,7 +141,7 @@ Let $Q = \{0,1\}$ be the 1-bit state space and $R = \{\mathsf{zero}, \mathsf{one
 \]
 \begin{enumerate}[leftmargin=1.5em,itemsep=2pt]
   \item A \emph{deterministic 2-state Moore table} $\tau = (u_{00}, u_{01}, u_{10}, u_{11}, r_0, r_1)$ specifies a transition rule $u_\tau : Q \times \{0,1\} \to Q$ and post-transition readout $r_\tau : Q \to R$. There are $2^4 \times 3^2 = 144$ general tables (\code{DetMooreTable}) and $2^4 \times 2^2 = 64$ \emph{pure specialized} tables using only $\{\mathsf{zero}, \mathsf{one}\}$ (\code{PureMooreTable}).
-  \item A \emph{Tier~2 (independent randomized) controller} (\code{Tier2Ctrl}) fixes a positive integer denominator $D > 0$, independent transition probabilities $p_{q,x} = u_{q,x}/D \in [0,1]$, and independent readout probabilities $\Pr[r(q') = \mathsf{one}] = z_{q'}/D$ (equivalently, readout biases $z_0, z_1 \in [0, D]$).
+  \item A \emph{Tier~2 (independent randomized) controller} (\code{Tier2Ctrl}) fixes a positive integer denominator $D > 0$, independent transition probabilities $p_{q,x} = u_{q,x}/D \in [0,1]$, and independent readout probabilities $\Pr[r(q') = \mathsf{one}] = z_{q'}/D$ (equivalently, readout biases $z_0, z_1 \in [0, D]$). At symmetric costs $(1,3,5)$ ($\gamma = 1/2$), invoking $\mathsf{univ}$ has the exact same expected cost ($3$) as a $50{:}50$ specialized coin flip, so omitting $\mathsf{univ}$ from Tier~2 is without loss of generality.
   \item A \emph{Tier~3 (joint randomized) controller} (\code{JointDist} / \code{GenJointDist}) is a rational probability distribution $d = \{(w_i, \tau_i)\}$ with $\sum_i w_i = D > 0$ over pure Moore tables ($\DeltaSimp^{63}$) or general Moore tables ($\DeltaSimp^{143}$). At each step $t$, the controller draws a single table $\tau \sim d$ independently of past draws, updates $q_t = u_\tau(q_{t-1}, x_t)$, and emits $r_\tau(q_t)$.
 \end{enumerate}
 \end{definition}
@@ -163,13 +163,13 @@ Under any oblivious (non-adaptive) input sequence $\mathbf{x} = (x_1, \dots, x_n
 \label{eq:affine-belief}
   f_x(y) = p_x + s_x y, \qquad s_0 \coloneqq p_2 - p_0 \in [-1,1], \quad s_1 \coloneqq p_3 - p_1 \in [-1,1].
 \end{equation}
-On any finite nonempty cycle $\sigma = (x_1, \dots, x_L) \in \{0,1\}^+$, the composed map $f_\sigma = f_{x_L} \circ \dots \circ f_{x_1}$ is affine: $f_\sigma(y) = a_\sigma y + b_\sigma$ with $a_\sigma = \prod_{k=1}^L s_{x_k} \in [-1,1]$. Whenever $a_\sigma < 1$, $f_\sigma$ admits a unique invariant belief $y_\sigma^* = b_\sigma / (1 - a_\sigma) \in [0,1]$, yielding an exact stationary per-step cost $C_\sigma(d)$ (\code{IsInvCycle}).
+On any finite nonempty cycle $\sigma = (x_1, \dots, x_L) \in \{0,1\}^+$, the composed map $f_\sigma = f_{x_L} \circ \dots \circ f_{x_1}$ is affine: $f_\sigma(y) = a_\sigma y + b_\sigma$ with $a_\sigma = \prod_{k=1}^L s_{x_k} \in [-1,1]$. Whenever $a_\sigma < 1$, $f_\sigma$ admits a unique invariant belief $y_\sigma^* = b_\sigma / (1 - a_\sigma) \in [0,1]$, yielding an exact stationary per-step cost $C_\sigma(d)$ (\code{IsInvCycle}). In the degenerate case $a_\sigma = 1$ (which forces $b_\sigma = 0$, e.g.\ $\mathsf{keep}$ on any cycle), $f_\sigma$ is the identity map so \emph{every} belief $y \in [0,1]$ is invariant; \code{IsInvCycle} captures this uniformly by certifying both boundary endpoints $y = 0$ and $y = 1$ (\code{cycleCostGe\_of\_endpoints} and leaf \code{lf01}), which implies the bound for every invariant belief by affine linearity.
 
 \begin{definition}[Three Performance Criteria]
 For a controller $d$:
 \begin{itemize}[leftmargin=1.5em,itemsep=1pt]
   \item \textbf{Nominal average cost} $E(d)$: long-run expected per-step cost under i.i.d.\ fair inputs $x_t \sim \mathrm{Bernoulli}(1/2)$.
-  \item \textbf{Oblivious worst-case cost} $\Wobliv(d)$: supremum of long-run expected per-step cost over all deterministic input sequences $\mathbf{x} \in \{0,1\}^\omega$, lower-bounded by $\sup_{\sigma \in \{0,1\}^+} C_\sigma(d)$.
+  \item \textbf{Oblivious worst-case cost} $\Wobliv(d)$: supremum of long-run expected per-step cost $\limsup_{n\to\infty}\frac{1}{n}\,\mathrm{oblivCost}(y_0, x_0, x_{1:n})$ over all deterministic input sequences $\mathbf{x} \in \{0,1\}^\omega$ and initial beliefs $y_0 \in [0,1]$, lower-bounded by $\sup_{\sigma \in \{0,1\}^+} C_\sigma(d)$. Indeed, whenever $|a_\sigma| < 1$ (strict contraction), repeating $\sigma$ converges geometrically to $y_\sigma^*$ from \emph{every} initial belief $y_0$, while for $|a_\sigma| = 1$ starting at a certified invariant belief $y_\sigma^*$ directly attains per-step cost $C_\sigma(d)$.
   \item \textbf{Adaptive worst-case cost} $\Wadapt(d)$: long-run worst-case expected cost against an adversary who observes the realized internal state $q_{t-1}$ before choosing $x_t$.
 \end{itemize}
 Clearly $E(d) \le \Wobliv(d) \le \Wadapt(d)$.
@@ -200,7 +200,7 @@ For every deterministic 1-bit update rule $r$ (all $16$ Boolean truth tables), e
   \item \textbf{Universal preservation ceiling:} $\Ppres \le 2/3$ ($8/12$) strictly below the static $5/6$, and $\Ppres + \Pwrite \le 3/2$ ($18/12$).
   \item \textbf{Complete 3-class dichotomy:}
   \begin{itemize}[leftmargin=1.2em,itemsep=1pt]
-    \item \emph{Parity family} ($4$ rules: $x\land\neg q$, $\neg x\land\neg q$, $\neg q\lor x$, $\neg q\lor\neg x$): uniquely attain the closed-loop Pareto optimum $(\Ppres, \Pwrite) = (2/3, 5/6)$ (sum $3/2$).
+    \item \emph{Alternating-reset (parity) family} ($4$ rules: $x\land\neg q$, $\neg x\land\neg q$, $\neg q\lor x$, $\neg q\lor\neg x$---each records $x$ from one state and resets from the other, distinct from Boolean $\mathrm{XOR}/\mathrm{XNOR}$; labeled \code{.parity} in Lean): uniquely attain the closed-loop Pareto optimum $(\Ppres, \Pwrite) = (2/3, 5/6)$ (sum $3/2$).
     \item \emph{Overwrite family} ($2$ rules: $x$, $\neg x$): attain $(\Ppres, \Pwrite) = (1/2, 1)$ (sum $3/2$).
     \item \emph{All other $10$ rules} (constants, $\mathsf{keep}/\mathsf{flip}$, $\mathrm{XOR}/\mathrm{XNOR}$, absorbing $\mathrm{AND}/\mathrm{OR}$): collapse to $\Ppres \le 1/2$ and $\Ppres + \Pwrite \le 1$---in particular $\mathsf{keep}$ drops from static $5/6$ to closed-loop $1/2$.
   \end{itemize}
@@ -219,13 +219,18 @@ We prove that the answer depends sharply on \emph{whether the per-step random co
 
 \subsection{Impossibility for Independent Randomization (Tier 2)}
 
-For a Tier~2 controller $c$ with denominator $D > 0$, independent transition numerators $u_{q,x} \in [0, D]$ (with $\bar{u}_{q,x} = D - u_{q,x}$), and independent readout numerators $z_0, z_1 \in [0, D]$, consider the three simplest periodic inputs $0^*$, $1^*$, and $(01)^*$. Let $d_0 = \bar{u}_{10} + u_{00}$ and $d_1 = \bar{u}_{11} + u_{01}$ denote the denominators of the stationary beliefs $y_{0^*} = u_{00}/d_0$ and $y_{1^*} = u_{01}/d_1$, and let $q_0, q_1$ be the two-cycle belief numerators along $(01)^*$.
+For a Tier~2 controller $c$ with denominator $D > 0$, independent transition numerators $u_{q,x} \in [0, D]$ (with $\bar{u}_{q,x} = D - u_{q,x}$), and independent readout numerators $z_0, z_1 \in [0, D]$, consider the three simplest periodic inputs $0^*$, $1^*$, and $(01)^*$. Let $d_0 = \bar{u}_{10} + u_{00}$ and $d_1 = \bar{u}_{11} + u_{01}$ denote the denominators of the stationary beliefs $y_{0^*} = u_{00}/d_0$ and $y_{1^*} = u_{01}/d_1$, and define the two-cycle belief numerators along $(01)^*$ by
+\[
+  q_0 \coloneqq u_{00}(D - u_{01}) + u_{10} u_{01}, \qquad
+  q_1 \coloneqq u_{01}(D - u_{00}) + u_{11} u_{00},
+\]
+which share a common denominator $q_0 + \bar{q}_0 = q_1 + \bar{q}_1$ (\code{q0\_q1\_same\_den}) and satisfy the exact 2-cycle invariance equations $f_0(q_1/(q_1+\bar{q}_1)) = q_0/(q_0+\bar{q}_0)$ and $f_1(q_0/(q_0+\bar{q}_0)) = q_1/(q_1+\bar{q}_1)$ (\code{two\_cycle\_step0}, \code{two\_cycle\_step1}).
 
 \begin{lemma}[Pure-$\N$ Opposite-Sign Identity; \code{opposite\_sign\_identity}]
 \label{lem:opp-sign}
 For every Tier~2 controller,
 \[
-  q_1 + u_{00} d_1 \;=\; q_0 + u_{01} d_0.
+  q_1 + u_{00} d_1 \;=\; u_{00} D + u_{01} D \;=\; q_0 + u_{01} d_0.
 \]
 Consequently, $(y_{1^*} - y_{0^*})$ and $(y_{(01)^*, 1} - y_{(01)^*, 0})$ always carry opposite signs relative to the readout slope $(z_1 - z_0)$.
 \end{lemma}
@@ -277,9 +282,9 @@ Generalizing from symmetric costs $(1,3,5)$ ($\gamma=1/2$) to arbitrary integer 
 
 \begin{figure}[t]
 \centering
-\begin{tikzpicture}[scale=1.05, every node/.style={font=\small}]
+\begin{tikzpicture}[scale=0.92, every node/.style={font=\small}]
   % Deterministic bar
-  \node[anchor=east, font=\small\bfseries] at (-0.2, 1.35) {Deterministic (144 tables):};
+  \node[anchor=east, align=right, font=\small\bfseries] at (-0.25, 1.35) {Deterministic\\(144 tables)};
   \fill[gray!25] (0, 1.05) rectangle (2.5, 1.65);
   \fill[blue!20] (2.5, 1.05) rectangle (3.75, 1.65);
   \fill[orange!25] (3.75, 1.05) rectangle (10.0, 1.65);
@@ -291,7 +296,7 @@ Generalizing from symmetric costs $(1,3,5)$ ($\gamma=1/2$) to arbitrary integer 
   \node at (6.875, 1.35) {Pure 2-specialized beats $\mathsf{univ}$ \& Hybrid ($E$)};
 
   % Randomized bar
-  \node[anchor=east, font=\small\bfseries] at (-0.2, 0.35) {Randomized Tier~3 ($\DeltaSimp^{143}$):};
+  \node[anchor=east, align=right, font=\small\bfseries] at (-0.25, 0.35) {Randomized\\Tier~3 ($\DeltaSimp^{143}$)};
   \fill[teal!22] (0, 0.05) rectangle (5.0, 0.65);
   \fill[red!18] (5.0, 0.05) rectangle (10.0, 0.65);
   \draw[thick] (0, 0.05) rectangle (10.0, 0.65);
@@ -306,7 +311,7 @@ Generalizing from symmetric costs $(1,3,5)$ ($\gamma=1/2$) to arbitrary integer 
     \node[below] at (\x, -0.45) {$\lbl$};
   }
 \end{tikzpicture}
-\caption{Complete verified cost-phase diagram for 1-bit post-transition Moore controllers over arbitrary costs $a < u < b$. Every boundary ($\gamma = 1/4, 3/8, 1/2$) is proved with zero axioms in \code{Track1GammaPhase.lean}.}
+\caption{Complete verified cost-phase diagram for 1-bit post-transition Moore controllers over arbitrary integer costs $a < u < b$. Every boundary ($\gamma = 1/4, 3/8, 1/2$) is proved with zero axioms in \code{Track1GammaPhase.lean}.}
 \label{fig:phase}
 \end{figure}
 
@@ -329,13 +334,13 @@ Note that an informal intuition based on the pure 2-specialized hit ceiling ($2/
 \label{thm:rand-gamma}
 Let $(a, u, b)$ be any cost specification and define the explicit 2-table Tier~3 mixture \code{mixCtrl} with $D = 2(b-a)$, placing weight $D-1$ on $\tau_{\mathrm{ovw}} = (0,1,0,1;\; \mathsf{univ}, \mathsf{univ})$ (overwrite $x_t$, play universal) and weight $1$ on $\tau_{\mathrm{keep}} = (0,0,1,1;\; \mathsf{zero}, \mathsf{one})$ (keep $q$, play specialized):
 \begin{enumerate}[leftmargin=1.5em,itemsep=2pt]
-  \item \textbf{Shattering the deterministic $1/4$ wall (all $\gamma \in (0,1)$):} For \emph{every} $a < u < b$---including the entire $\gamma \le 1/4$ regime where all $144$ deterministic tables are trapped at $E \ge u$---\code{mixCtrl} achieves exact nominal cost
+  \item \textbf{Shattering the deterministic $1/4$ wall (all $\gamma \in (0,1)$):} For \emph{every} integer cost specification $a < u < b$ (so $u - a \ge 1$)---including the entire $\gamma \le 1/4$ regime where all $144$ deterministic tables are trapped at $E \ge u$---\code{mixCtrl} achieves exact nominal cost
   \[
     E(\text{\code{mixCtrl}}) \;=\; u - \frac{4(u-a) - 1}{8(b-a)} \;<\; u
   \]
   (\code{rand\_shatters\_det\_quarter\_wall}). Intuitively, writing $x_t$ with probability $1 - \varepsilon$ makes the state latch $q_{t-1}$ match $x_{t-1}$ with probability $1 - O(\varepsilon)$; on the rare $\varepsilon$ steps where $\tau_{\mathrm{keep}}$ is drawn, its conditional hit accuracy approaches $100\%$, beating \emph{any} $u > a$.
   \item \textbf{Universal fallback elimination ($\gamma \ge 1/2$):} For every Tier~3 distribution $d \in \DeltaSimp^{143}$, the transformation $\mathrm{elimUniv}(d)$ that replaces every $\mathsf{univ}$ readout with a $50{:}50$ split of $\mathsf{zero}$ and $\mathsf{one}$ preserves transition dynamics identically and never increases expected cost on \emph{any} oblivious input sequence $\mathbf{x}$ or under nominal i.i.d.\ play (\code{rand\_gamma\_ge\_half\_univ\_eliminated}).
-  \item \textbf{Three-route active regime ($0 < \gamma < 1/2$):} Whenever $\gamma < 1/2$, \code{mixCtrl} simultaneously achieves $E < u$ and adaptive worst-case cost $\Wadapt < (a+b)/2$, proving that all three routes plus 1-bit memory are strictly useful throughout $(0, 1/2)$ (\code{rand\_gamma\_lt\_half\_all\_three\_routes\_active}).
+  \item \textbf{Three-route active regime ($0 < \gamma < 1/2$):} Whenever $\gamma < 1/2$, \code{mixCtrl} simultaneously achieves $E < u$ (strictly beating pure $\mathsf{univ}$, which has $E = \Wadapt = u$) and adaptive worst-case cost $\Wadapt < (a+b)/2$ (strictly beating the memoryless $50{:}50$ specialized baseline $(a+b)/2$), proving that all three routes plus 1-bit memory are strictly useful throughout $(0, 1/2)$ (\code{rand\_gamma\_lt\_half\_all\_three\_routes\_active}).
 \end{enumerate}
 \end{theorem}
 
@@ -366,7 +371,7 @@ a \emph{non-convex rational minimax problem} over a 63-simplex. This is an exact
 
 \paragraph{Why the Non-Sturmian Cycle $0011$ Is Essential.}
 For orientation-preserving affine maps ($s_0, s_1 \ge 0$), ergodic optimization typically attains its maximum on balanced Sturmian periodic orbits~\cite{bousch2000poisson,jenkinson2006ergodic}, which include $\{0^*, 1^*, (01)^*, (001)^*, (011)^*\}$.
-In our problem, however, the optimal controller operates with \emph{negative slopes} ($s_0 < 0$ or $s_1 < 0$), flipping the belief interval $[0,1]$ and breaking Sturmian monotonicity. As Jenkinson~\cite{jenkinson2019ergodic} highlights, $0011$ is the shortest non-Sturmian periodic orbit---and indeed, adding $0011$ to form the 6-cycle blocking set $\SigSix = \{0^*, 1^*, (01)^*, (001)^*, (011)^*, (0011)^*\}$ is both necessary and sufficient to pin the exact global infimum at $2\sqrt{3}-1$.
+Although the fundamental-domain global minimizer $p^*$ in~\eqref{eq:pstar} itself has nonnegative slopes $s_0^* = 1 - 1/\sqrt{3} \approx +0.42265 > 0$ and $s_1^* = 0$, controllers inside $\mathcal{F}$ with orientation-reversing slopes ($s_0 < 0$ or $s_1 < 0$, including immediately across the $s_1 = 0$ boundary through $p^*$) flip the belief interval $[0,1]$ and escape the five Sturmian cycles. As Jenkinson~\cite{jenkinson2019ergodic} highlights, $0011$ is the shortest non-Sturmian periodic orbit---and indeed, adding $0011$ to form the 6-cycle blocking set $\SigSix = \{0^*, 1^*, (01)^*, (001)^*, (011)^*, (0011)^*\}$ is necessary both to block orientation-reversing exterior regions and to close the local $(w_1 \le 0, w_2 \ge 0)$ quadrant around $p^*$ (Section~\ref{sec:hybrid}), pinning the exact global infimum at $2\sqrt{3}-1$.
 
 \paragraph{$\Z_2 \times \Z_2$ Symmetry Reduction.}
 Relabeling states ($q \mapsto \neg q$, \code{jdFlipState}) and relabeling inputs ($x \mapsto \neg x$, \code{jdFlipInput}) preserve $\SigSix$ and all stationary cycle costs (\code{reduce\_exact\_to\_fundamental\_domain}). This reduces $[0,1]^4$ by a factor of $4$ to the \emph{fundamental domain}
@@ -419,7 +424,8 @@ Inside \code{Track1ExactLowerBound.lean} we construct the ordered ring $\Zsqrt$ 
   w_0 = p_0, \quad w_1 = p_2 - \Bigl(1 - \frac{1}{\sqrt{3}}\Bigr), \quad w_2 = p_1 - \frac{3-\sqrt{3}}{2}, \quad w_t = (p_3 - p_1),
 \]
 every denominator $D_i$ and rational discrepancy $(F_i - (2\sqrt{3}-1))\cdot D_i$ becomes a multivariate polynomial in $(w_0, w_1, w_2, w_t)$ with coefficients in $\Zsqrt$.
-We build a generic zero-axiom polynomial positivity verifier \code{polyPosOnBox\_sound} that bounds any polynomial $P \in \Zsqrt[w_0, w_1, w_2, w_t]$ over $\Bloc$ by decomposing its low-order linear/quadratic structure and bounding higher-order monomials via exact box radii, evaluated entirely by kernel \code{rfl}. Nine small \code{rfl} polynomial certificates establish:
+Geometrically, at $p^*$ all four zero-bias combinations equalize simultaneously at $F_A(p^*) = F_B(p^*) = F_C(p^*) = F_D(p^*) = 2\sqrt{3}-1$. Around $p^*$, the four sign quadrants of $(w_1, w_2)$ are certified one-to-one by the four combinations (\code{local\_quadA..D\_exact}): $F_A$ on $(w_1 \ge 0, w_2 \le 0)$, $F_B$ on $(w_1 \ge 0, w_2 \ge 0)$, $F_C$ on $(w_1 \le 0, w_2 \le 0)$, and the non-Sturmian $F_D = C_{0011}$ on $(w_1 \le 0, w_2 \ge 0)$. Along the tangent ray $w_0 = w_1 = w_2 = 0$ varying $w_t = s_1$ across $s_1^* = 0$, the first derivative vanishes for all four combinations, leaving only weak quadratic curvature ($\Delta V \approx 2.5\,r^2$)---which is precisely the geometric origin of the 1D valley that defeated first-order affine arithmetic.
+We build a generic zero-axiom polynomial positivity verifier \code{polyPosOnBox\_sound} that bounds any polynomial $P \in \Zsqrt[w_0, w_1, w_2, w_t]$ over $\Bloc$ by decomposing its low-order linear/quadratic structure and bounding higher-order monomials via exact box radii, evaluated entirely by kernel \code{rfl}. Nine small \code{rfl} polynomial certificates (establishing $A_{0i}, A_{1i} > 0$ and quadrant nonnegativity of each $(F_i - (2\sqrt{3}-1))D_i$) prove:
 \begin{theorem}[Exact Local Irrational Closure; \code{local\_box\_exact\_sound}]
 \label{thm:local-z3}
 For every valid Tier~3 controller $d \in \DeltaSimp^{63}$ with $p(d) \in \Bloc$, at least one cycle in $\SigSix$ has exact stationary cost $\ge 2\sqrt{3}-1$ in the sense of~\eqref{eq:nat-2sqrt3}.
@@ -490,7 +496,7 @@ Constructing a $7{,}503$-line algebraic--analytic verifier and $326$-chunk compu
   \item \textbf{Hidden \code{propext} leaks in standard library lemmas:} In Lean~4, \code{simp only}, \code{Nat.pow\_add}, \code{Nat.sub\_sub}, and wildcard \code{Nat} pattern matches (which compile to \code{\_sparseCasesOn} invoking \code{Nat.hasNotBit}) silently introduce \code{propext}. We replaced all four with explicit \code{rw} chains, inductive helpers (\code{pow\_add2}, \code{nat\_sub\_sub}), and nested \code{| 0 => | k + 1 =>} pattern matching, auditing every public theorem with \code{\#print axioms}.
   \item \textbf{\code{whnf} unfolding explosions on large literals:} When unifying expressions containing $S_2^2 = 386{,}547{,}056{,}640{,}000$ or opaque \code{Z3} terms, implicit associativity mismatches trigger exponential \code{whnf} reduction. Extracting stage soundness into four opaque-parameter lemmas (\code{tm2StageA\_sound..D\_sound}) and making every \code{zMul\_assoc} step explicit kept every lemma well under the default $200{,}000$-heartbeat budget.
   \item \textbf{Lean~4.16.0 single-file cumulative kernel heartbeat budget:} While Lean~4.33.1 verified a monolithic 296-chunk certificate in one file, Lean~4.16.0 accumulates kernel heartbeats across top-level declarations in a single file and timed out at 67\% completion. Prioritizing 1- and 2-stage \code{Tm2} combinations cut total stage evaluations from $1{,}363$ to $972$, and automatic heaviest-subtree partitioning split the certificate into five independent modules (\code{Track1ExactCert1..5}) plus \code{Track1ExactCert}, capping every file at $\le 242$ TM2 stages ($<26\%$ of Lean~4.16.0's default budget) and enabling 5-way parallel verification ($84\,\mathrm{s}$ on Lean~4.33.1, $146\,\mathrm{s}$ on Lean~4.16.0).
-  \item \textbf{Semantic negative mutation testing (\code{verify.sh}):} To guard against vacuous specifications, our verification harness runs a comment-aware forbidden-token lexer and $15$ semantic negative mutations preserving syntax and arity---including \code{M9} (Track~3 ceiling $8 \to 7$), \code{M10} (upper bound $557 \to 556$), \code{M11} (baseline $2.40 \to 2.50$), \code{M13} (deterministic $75\%$ ceiling $72 \to 71$), \code{M14} (exact irrational bridge $3{,}027{,}889 \to 3{,}027{,}888$, just $8.1\times 10^{-7}$ below $2\sqrt{3}-1$), and \code{M15} (flipping a single \code{Tm2} Fr\'echet--Hoeffding sign flag). All $15/15$ mutations are rejected on both Lean~4.16.0 and Lean~4.33.1.
+  \item \textbf{Semantic negative mutation testing (\code{verify.sh}):} To guard against vacuous specifications, our verification harness runs a comment-aware forbidden-token lexer and $15$ semantic negative mutations preserving syntax and arity---including \code{M9} (Track~3 ceiling $8 \to 7$), \code{M10} (upper bound $557 \to 556$), \code{M11} (baseline $2.40 \to 2.50$), \code{M13} (deterministic $75\%$ ceiling $72 \to 71$), \code{M14} (exact irrational bridge $3{,}027{,}889 \to 3{,}027{,}888$, a 1-ULP step of $8.14\times 10^{-7}$ that drops to $2.4641015625$, just $5.3\times 10^{-8}$ below $2\sqrt{3}-1$), and \code{M15} (flipping a single \code{Tm2} Fr\'echet--Hoeffding sign flag). All $15/15$ mutations are rejected on both Lean~4.16.0 and Lean~4.33.1.
 \end{enumerate}
 
 % ==============================================================================

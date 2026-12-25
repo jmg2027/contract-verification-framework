@@ -166,7 +166,7 @@ TRANSITIONS=0,1,0,0,0,0,0,1,0,1,0,0,0,1,0,0,0,0,0,0,0,0,0,0,0"
     echo "FAIL ($ver): M13 mutation unexpectedly passed"; rm -rf "$tmp"; exit 1
   fi
 
-  # M14: Mutate Track1ExactLowerBound EXACT_TNUM 3027889 -> 3027888 (0.00000081 below exact 2√3 - 1!)
+  # M14: Mutate Track1ExactLowerBound EXACT_TNUM 3027889 -> 3027888 (1-ULP drop 8.14e-7, landing 5.3e-8 below exact 2√3 - 1!)
   sed 's/def EXACT_TNUM : Nat := 3027889/def EXACT_TNUM : Nat := 3027888/' "$SRC/Track1ExactLowerBound.lean" > "$tmp/M14.lean"
   if LEAN_PATH="$tmp" "$lean_bin" "$tmp/M14.lean" >/dev/null 2>&1; then
     echo "FAIL ($ver): M14 mutation unexpectedly passed"; rm -rf "$tmp"; exit 1
