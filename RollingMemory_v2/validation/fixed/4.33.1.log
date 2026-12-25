@@ -1,0 +1,20 @@
+Lean (version 4.33.1, arm64-apple-darwin24.6.0, commit 819816b2e0a3bf405af45ae5c7af2491d8f5bee6, Release)
+Clean modules 7. Warnings 0.
+'T4.sound' does not depend on any axioms
+'T4.safety' does not depend on any axioms
+'T4.average' does not depend on any axioms
+'T4.worst_upper' does not depend on any axioms
+'T4.worst_lower' does not depend on any axioms
+'T4.long_run' does not depend on any axioms
+'T4.certify' does not depend on any axioms
+'T4.Filter.covers' does not depend on any axioms
+'T4.Filter.passed' does not depend on any axioms
+'T4.Filter.checked' does not depend on any axioms
+'T4.Filter.exact_effect' does not depend on any axioms
+'T4.Filter.rates' does not depend on any axioms
+'T4.Filter.report' does not depend on any axioms
+Public theorems 13. Axiom dependencies 0.
+REJECT T4-bias T4Result.lean:10 passed
+REJECT T4-cycle T4Result.lean:10 passed
+REJECT T4-act T4Result.lean:10 passed
+PASS

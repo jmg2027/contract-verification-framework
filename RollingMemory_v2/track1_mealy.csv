@@ -1,0 +1,9 @@
+controller,bits,feasible,min_nominal,min_worst,same_policy_for_both,min_blend20,min_blend25,min_blend40
+Moore,0,no,,,,,,
+Moore,1,yes,3,3,yes,3,3,3
+Moore,2,yes,7/3,3,no,43/15,3,3
+Moore,3+,yes,1,1,yes,1,1,1
+Mealy,0,yes,3,3,yes,3,3,3
+Mealy,1,yes,1,1,yes,1,1,1
+Mealy,2,yes,1,1,yes,1,1,1
+Mealy,3+,yes,1,1,yes,1,1,1

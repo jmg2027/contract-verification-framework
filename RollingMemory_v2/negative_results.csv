@@ -1,0 +1,17 @@
+version,case,fault,rejected_by,location,outcome
+4.16.0,T1-memory,직전 신호를 항상 0으로 기록,remember_route,T1Mealy.lean:103,REJECT
+4.16.0,T1-mean,동전 정책의 명목 분자를 23에서 22로 축소,improves_both,T1Coins.lean:84,REJECT
+4.16.0,T2-update,강건 갱신을 상수 0으로 변경,robust_cert,T2Rates.lean:182,REJECT
+4.16.0,T3-hits,보존 적중 질량을 8에서 9로 변경,parity_point,T3Example.lean:52,REJECT
+4.16.0,T4-bias,명목 잠재함수 한 칸에 1을 더함,passed,T4Result.lean:10,REJECT
+4.16.0,T4-cycle,사이클에서 두 번째 외란 삭제,passed,T4Result.lean:10,REJECT
+4.16.0,T4-act,기실행 여부 출력 반전,passed,T4Result.lean:10,REJECT
+4.16.0,NLC-halt,즉시 격리를 대기로 변경,append_aligned,NLCPolicy.lean:123,REJECT
+4.33.1,T1-memory,직전 신호를 항상 0으로 기록,remember_route,T1Mealy.lean:103,REJECT
+4.33.1,T1-mean,동전 정책의 명목 분자를 23에서 22로 축소,improves_both,T1Coins.lean:84,REJECT
+4.33.1,T2-update,강건 갱신을 상수 0으로 변경,robust_cert,T2Rates.lean:182,REJECT
+4.33.1,T3-hits,보존 적중 질량을 8에서 9로 변경,parity_point,T3Example.lean:52,REJECT
+4.33.1,T4-bias,명목 잠재함수 한 칸에 1을 더함,passed,T4Result.lean:10,REJECT
+4.33.1,T4-cycle,사이클에서 두 번째 외란 삭제,passed,T4Result.lean:10,REJECT
+4.33.1,T4-act,기실행 여부 출력 반전,passed,T4Result.lean:10,REJECT
+4.33.1,NLC-halt,즉시 격리를 대기로 변경,append_aligned,NLCPolicy.lean:123,REJECT

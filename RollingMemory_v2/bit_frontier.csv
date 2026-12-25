@@ -1,0 +1,7 @@
+bits,capacity,feasible_menu_count,mean_best_codes,mean_best_ties,mean_best_nominal,mean_best_robust,mean_best_peak,mean_best_variance,mean_best_p_gt3,robust_best_codes,robust_best_ties,robust_best_nominal,robust_best_robust,robust_best_peak,robust_best_variance,robust_best_p_gt3
+0,1,0,,,,,,,,,,,,,,
+1,2,9,0|2,1,2.6,3.08,5,3.84,0.4,0|1,1,3,3,3,0,0
+2,4,129,0|1|2|3,1,1.56,1.848,3,0.8064,0,0|1|2|3,1,1.56,1.848,3,0.8064,0
+3,8,501,0|2|3|4|5|6|7|8,1,1.08,1.864,5,0.3136,0.02,0|1|2|3|4|5|6|7,1,1.1,1.48,3,0.19,0
+4,16,511,0|2|3|4|5|6|7|8|9,2,1,1,1,0,0,0|2|3|4|5|6|7|8|9,2,1,1,1,0,0
+5,32,511,0|2|3|4|5|6|7|8|9,2,1,1,1,0,0,0|2|3|4|5|6|7|8|9,2,1,1,1,0,0

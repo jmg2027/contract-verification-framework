@@ -1,0 +1,17 @@
+# Build artifacts & OS metadata
+ref-impl/target/
+*.olean
+*.ilean
+*.trace
+.DS_Store
+__pycache__/
+*.pyc
+
+# Private local workspace notes, raw chat exports, and unpatched internal audit logs
+sources/
+WORKSPACE_CONTRACT_AUDIT.md
+STANDALONE_REVIEW_REPORT.md
+THEORY_AND_ROADMAP.md
+CONTEXT.md
+AGENTS.md
+RollingMemory_v2.zip

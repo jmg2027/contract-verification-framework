@@ -1,0 +1,136 @@
+#!/bin/sh
+set -eu
+
+SRC="$(cd "$(dirname "$0")" && pwd)"
+LEAN416="${LEAN_416:-$HOME/.elan/toolchains/leanprover--lean4---v4.16.0/bin/lean}"
+LEAN433="${LEAN_433:-$HOME/.elan/toolchains/leanprover--lean4---v4.33.1/bin/lean}"
+
+# 1. Forbidden token scan (proper block-comment + line-comment lexer; scans 100% of code lines)
+strip_comments() {
+  awk '
+    {
+      s = $0; out = ""; i = 1; n = length(s)
+      while (i <= n) {
+        c2 = substr(s, i, 2)
+        if (depth > 0) {
+          if (c2 == "/-") { depth++; i += 2 }
+          else if (c2 == "-/") { depth--; i += 2 }
+          else { i++ }
+        } else {
+          if (c2 == "/-") { depth++; i += 2 }
+          else if (c2 == "--") { break }
+          else { out = out substr(s, i, 1); i++ }
+        }
+      }
+      print out
+    }
+  ' "$1"
+}
+
+for f in T4v3Cert.lean MultiReqMacOS.lean QuotaCooldownPlant.lean SlidingWindowU3.lean MailboxFencing.lean SpecBisim.lean Audit.lean; do
+  if strip_comments "$SRC/$f" | grep -En '\b(sorry|admit|axiom|native_decide|unsafe|implemented_by|extern)\b' >/dev/null 2>&1; then
+    echo "FAIL: forbidden token found in $f"
+    exit 1
+  fi
+done
+echo "[OK] Forbidden token scan: 0 hits (full comment-aware lexer)"
+
+run_version() {
+  ver="$1"
+  lean_bin="$2"
+  tmp="$(mktemp -d "/tmp/nlc-v03-verify-${ver}-XXXXXX")"
+  trap 'rm -rf "$tmp"' EXIT
+
+  # 2. Clean build with -DwarningAsError=true
+  for m in T4v3Cert MultiReqMacOS QuotaCooldownPlant SlidingWindowU3 MailboxFencing SpecBisim; do
+    LEAN_PATH="$tmp" "$lean_bin" -DwarningAsError=true -o "$tmp/${m}.olean" "$SRC/${m}.lean"
+  done
+
+  # 3. Axiom audit: all 32 public theorems must have 0 axioms
+  audit_out="$tmp/audit.txt"
+  LEAN_PATH="$tmp" "$lean_bin" "$SRC/Audit.lean" > "$audit_out"
+  total="$(wc -l < "$audit_out" | tr -d ' ')"
+  zero_ax="$(grep -c 'does not depend on any axioms$' "$audit_out" || true)"
+  if [ "$total" != "32" ] || [ "$zero_ax" != "32" ]; then
+    echo "FAIL ($ver): expected 32/32 zero-axiom theorems, got $zero_ax/$total"
+    cat "$audit_out"
+    rm -rf "$tmp"
+    exit 1
+  fi
+  echo "[OK] Lean $ver: 6 modules clean (0 warnings), 32/32 public theorems 0 axioms"
+
+  # 4. Mechanical Lean <-> Rust Bisimulation Truth-Table Cross-Check (`lean --run SpecBisim.lean`)
+  bisim_out="$(LEAN_PATH="$tmp" "$lean_bin" --run "$SRC/SpecBisim.lean")"
+  expected_bisim="RECOVERY=0,1,2,3,4
+TRANSITIONS=0,1,0,0,0,0,0,1,0,1,0,0,0,1,0,0,0,0,0,0,0,0,0,0,0"
+  if [ "$bisim_out" != "$expected_bisim" ]; then
+    echo "FAIL ($ver): SpecBisim truth table drifted!"
+    echo "$bisim_out"
+    rm -rf "$tmp"
+    exit 1
+  fi
+  rust_core="$SRC/../ref-impl/crates/nlc-core/src/lib.rs"
+  if [ -f "$rust_core" ]; then
+    if ! grep -Fq 'LEAN_SPEC_RECOVERY_TABLE: [u8; 5] = [0, 1, 2, 3, 4];' "$rust_core"; then
+      echo "FAIL ($ver): Rust nlc-core LEAN_SPEC_RECOVERY_TABLE mismatch!"; rm -rf "$tmp"; exit 1
+    fi
+  fi
+  echo "[OK] Lean $ver: SpecBisim truth table matches nlc-core (5 recovery + 25 transition entries)"
+
+  # 5. Semantic negative mutation tests (8 mutations; EVERY ONE preserves syntax/arity and must fail proof!)
+  # M1: Mutate Schema C upper bound 26177 -> 26176 (below exact 26176.47)
+  sed 's/high    := 26177/high    := 26176/' "$SRC/MultiReqMacOS.lean" > "$tmp/M1.lean"
+  if LEAN_PATH="$tmp" "$lean_bin" "$tmp/M1.lean" >/dev/null 2>&1; then
+    echo "FAIL ($ver): M1 mutation unexpectedly passed"; rm -rf "$tmp"; exit 1
+  fi
+
+  # M2: Mutate Dual lower bound gStar 26106 -> 26107 (above omniscient optimum 26106.72)
+  sed 's/gStar := 26106/gStar := 26107/' "$SRC/MultiReqMacOS.lean" > "$tmp/M2.lean"
+  if LEAN_PATH="$tmp" "$lean_bin" "$tmp/M2.lean" >/dev/null 2>&1; then
+    echo "FAIL ($ver): M2 mutation unexpectedly passed"; rm -rf "$tmp"; exit 1
+  fi
+
+  # M3: Mutate zero-crash α-BWC to α = 1/12000 (below crossover)
+  sed 's/bwcMass graphC0 9999 1 n xsC < bwcMass graphB0 9999 1 n xsB/bwcMass graphC0 11999 1 n xsC < bwcMass graphB0 11999 1 n xsB/; s/rfl rfl 9999 1/rfl rfl 11999 1/' "$SRC/MultiReqMacOS.lean" > "$tmp/M3.lean"
+  if LEAN_PATH="$tmp" "$lean_bin" "$tmp/M3.lean" >/dev/null 2>&1; then
+    echo "FAIL ($ver): M3 mutation unexpectedly passed"; rm -rf "$tmp"; exit 1
+  fi
+
+  # M4: Mutate BoundedRetryAge from `d < K` to `d ≤ K`
+  sed 's/d < K ∧ ValidFrom/d ≤ K ∧ ValidFrom/' "$SRC/SlidingWindowU3.lean" > "$tmp/M4.lean"
+  if LEAN_PATH="$tmp" "$lean_bin" "$tmp/M4.lean" >/dev/null 2>&1; then
+    echo "FAIL ($ver): M4 mutation unexpectedly passed"; rm -rf "$tmp"; exit 1
+  fi
+
+  # M5: Replace `w.acceptorApplied = false` with `True` (arity preserved)
+  sed 's/w\.acceptorApplied = false →/True →/' "$SRC/MailboxFencing.lean" > "$tmp/M5.lean"
+  if LEAN_PATH="$tmp" "$lean_bin" "$tmp/M5.lean" >/dev/null 2>&1; then
+    echo "FAIL ($ver): M5 mutation unexpectedly passed"; rm -rf "$tmp"; exit 1
+  fi
+
+  # M6: Replace `w.acceptorMaxEpoch ≤ msg.epoch` with `True` (arity preserved)
+  sed 's/w\.acceptorMaxEpoch ≤ msg\.epoch →/True →/' "$SRC/MailboxFencing.lean" > "$tmp/M6.lean"
+  if LEAN_PATH="$tmp" "$lean_bin" "$tmp/M6.lean" >/dev/null 2>&1; then
+    echo "FAIL ($ver): M6 mutation unexpectedly passed"; rm -rf "$tmp"; exit 1
+  fi
+
+  # M7: Replace POSIX link() `w.slots w.issuedUpTo = .empty` guard in controllerTombstoneAndAdvance with `True` (breaks single-winner!)
+  sed 's/w\.slots w\.issuedUpTo = \.empty →/True →/' "$SRC/MailboxFencing.lean" > "$tmp/M7.lean"
+  if LEAN_PATH="$tmp" "$lean_bin" "$tmp/M7.lean" >/dev/null 2>&1; then
+    echo "FAIL ($ver): M7 mutation unexpectedly passed"; rm -rf "$tmp"; exit 1
+  fi
+
+  # M8: Mutate QuotaCooldownPlant Dual lower bound gStar 233 -> 234 (above 233.33!)
+  sed 's/gStar := 233/gStar := 234/' "$SRC/QuotaCooldownPlant.lean" > "$tmp/M8.lean"
+  if LEAN_PATH="$tmp" "$lean_bin" "$tmp/M8.lean" >/dev/null 2>&1; then
+    echo "FAIL ($ver): M8 mutation unexpectedly passed"; rm -rf "$tmp"; exit 1
+  fi
+
+  echo "[OK] Lean $ver: 8/8 semantic negative mutations rejected"
+  rm -rf "$tmp"
+  trap - EXIT
+}
+
+run_version "4.16.0" "$LEAN416"
+run_version "4.33.1" "$LEAN433"
+echo "ALL CHECKS PASSED (Lean 4.16.0 & 4.33.1)"

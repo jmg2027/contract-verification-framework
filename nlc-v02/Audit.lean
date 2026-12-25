@@ -1,0 +1,24 @@
+import ReportLiveness
+import MacOSRecovery
+import CostCrossover
+
+#print axioms NLCv2.v01_realizable_without_ea6
+#print axioms NLCv2.u4_impossible_without_ea6
+#print axioms NLCv2.u4_realizable_with_ea6
+#print axioms NLCv2.u4_retry_nonvacuous
+
+#print axioms MacOSRecovery.asymmetric_fsync_safe
+#print axioms MacOSRecovery.no_split_brain_with_receipt_fsync
+#print axioms MacOSRecovery.receipt_without_fsync_split_brain
+#print axioms MacOSRecovery.started_without_fsync_unsafe
+#print axioms MacOSRecovery.pre_started_recovers_cleanly
+#print axioms MacOSRecovery.receipt_fsync_survives_any_reboot
+#print axioms MacOSRecovery.global_deadlock_free
+#print axioms MacOSRecovery.host_only_crash_never_quarantines
+#print axioms MacOSRecovery.read_before_lock_toctou_unsafe
+#print axioms MacOSRecovery.schemaA_unsafe
+#print axioms MacOSRecovery.schemaB_prespawn_alias
+
+#print axioms CostCrossover.nominal_crossover_iff
+#print axioms CostCrossover.zero_nominal_bwc_crossover_iff
+#print axioms CostCrossover.macos_bwc_reversal

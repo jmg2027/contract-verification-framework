@@ -1,0 +1,7 @@
+잠재함수 후보 144행 재생성 일치
+Track 1: 8 timing rows, 4 output distributions and nonlinear scores. NLC: 16 profiles.
+Track 2 두 모형 × 64개 정책 × 4개 시작점과 잠재함수 64행 대조 통과
+Track 3: 16 binary updates, exact Bayes hits, Shannon cross-check, 10 rows
+Track 4 후보 한 건, 256개 전이, 명목 3812614826513/1860294661440, 최악 21/4, 혼합 6254251569653/2325368326800 일치
+검색 순위·나머지 후보는 이 검사에서 제외합니다. 증명은 T4Result.lean 빌드로 검사합니다.
+Track 4 candidate replay: 270 mean 3812614826513/1860294661440 worst 21/4
