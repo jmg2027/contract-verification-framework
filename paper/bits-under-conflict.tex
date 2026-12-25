@@ -1,0 +1,471 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{enumitem}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning}
+\usepackage{hyperref}
+
+\hypersetup{
+  colorlinks=true,
+  linkcolor=blue!60!black,
+  citecolor=green!45!black,
+  urlcolor=blue!60!black
+}
+
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\newtheorem{remark}[theorem]{Remark}
+
+\newcommand{\N}{\mathbb{N}}
+\newcommand{\Z}{\mathbb{Z}}
+\newcommand{\Q}{\mathbb{Q}}
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\E}{\mathbb{E}}
+\newcommand{\Ppres}{P_{\mathrm{preserve}}}
+\newcommand{\Pwrite}{P_{\mathrm{write}}}
+\newcommand{\BWC}{\mathrm{BWC}}
+\newcommand{\code}[1]{\texttt{#1}}
+
+\title{\textbf{Bits Under Conflict: Output-Timing Boundaries, Non-Shareability of Nominal vs.\ Robust Compressors, and Zero-Axiom Infinite-Horizon Certification}}
+
+\author{
+  Contract Verification Framework Project\\
+  \small\url{https://github.com/jmg2027/contract-verification-framework}
+}
+
+\date{December 26, 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+When a feedback controller or protocol monitor is restricted to $b$ bits of rolling state, what must it remember, what must it discard, and what performance price does it inevitably pay when safety, nominal efficiency, worst-case robustness, and effect attribution compete for the same memory? Classical separation theorems in stochastic control and zero-error information theory treat unbounded estimation state or single-objective costs, leaving sharp finite-bit trade-offs and machine-checked infinite-horizon certificates largely disconnected.
+
+We present a foundational, completely axiom-free Lean~4 formalization of bounded-memory control and contract realizability---\code{RollingMemory\_v2} (70 Lean modules, 386 public theorems, 8/8 negative mutation checks) together with the upgraded \code{T4v3} verifier in \code{nlc-v03} (10 verifier theorems plus a 6-theorem correlated-plant case study), verified with zero axioms (no \code{propext}, \code{Classical.choice}, \code{Quot.sound}, \code{sorry}, \code{native\_decide}, or Mathlib) on both Lean~4.16.0 and Lean~4.33.1. Our investigation establishes five core results:
+\begin{enumerate}[leftmargin=1.5em,itemsep=2pt]
+  \item \textbf{Output-Timing Bit Boundary \& 2-Bit Randomized Frontiers (Track~1):} On a benchmark combining a mandatory safety bit $d_t$ with a 1-step delayed signal $x_{t-1}$, shifting output timing from post-transition Moore ($\pi(m_{t+1})$) to Mealy ($\pi(m_t, d_t, x_t)$) collapses the optimal $(1,1)$ memory threshold from $3$ bits to $1$ bit. At $2$ bits, deterministic Moore controllers form a collinear Pareto frontier $P_1=(7/3, 5)$, $P_2=(8/3, 4)$, $P_3=(3, 3)$ whose interior point $P_2$ cannot be uniquely selected by any linear scalarization $(1-\alpha)E + \alpha W$. Using an $S_4$-symmetrized amortized potential over $9^4$ local coefficient tuples, we prove that even arbitrary per-step randomized Moore distributions cannot beat nominal cost $7/3$; yet randomized readout strictly dominates every deterministic policy on every worst-case budget $w \in (3,5)$ (including $(23/9, 11/3)$, strictly beating both coordinates of $P_2$).
+  \item \textbf{Minimal Non-Shareability of Nominal vs.\ Robust Compressors (Track~2):} On the minimal $2 \times 2 \times 2 \times 2$ asymmetric loss game, nominal-optimal 1-bit state updates ($\mu = 2/3$, forcing $W \ge 5/3$) and robust-optimal 1-bit updates ($W = 3/2$, forcing $\mu \ge 3/4$) are provably disjoint across all 64 controllers. The exact minimum shared code space size is $3$ (never $2$), and collapsing any of the four binary axes to a singleton restores shareability.
+  \item \textbf{State Count ($H_0$) vs.\ Entropy ($H_1$) and Write--Preserve Limits (Track~3):} Mandatory zero-error fault distinctions force $|Q| \ge 2$ codes even at arbitrarily tiny or zero nominal Shannon entropy ($H_1$). Deterministic encoding makes mutual information algebraically equal to self-information without logarithms. For any $K$-code 1-step encoder, $\Ppres + \Pwrite \le 1 + \min(1, K \max_{y,x} p_{yx})$ ($3/2$ for two fair bits and $K=2$), and perfect online retention of the previous code forces zero new-input write capacity.
+  \item \textbf{Untrusted External Search + In-Kernel Infinite-Horizon Certification (\code{T4.certify} $\to$ \code{T4v3}, Track~4):} We certify safety, nominal bounds $[g_-, g_+]$, worst-case bounds $[W_-, W_+]$, and $1/(Qr)$ convergence in $O(s^2 e + l + p)$ time independent of total policy space size ($16^{64} 6^{16}$). A 4-bit 32-state filter exposes a 13-digit exact-potential scaling bottleneck ($7{,}441{,}178{,}645{,}760$), which we resolve in \code{T4v3} via $\epsilon$-slack short denominators, in-kernel $\alpha$-BWC dominance, and full-state Bellman/LP dual lower bounds (\code{dual\_lower\_bound}) bounding all reachable-legal deterministic policies of arbitrary memory $M$.
+  \item \textbf{Observation vs.\ Effect Attribution (\code{NL2Contract v0.1}):} Over infinite execution streams, we give an exact characterization of all $2^4 = 16$ subsets of weak environment assumptions \code{EA1}--\code{EA4} for at-most-once execution ($C \le 1$) and effect liveness. Without caller-visible report liveness (\code{U4}), positive execution receipts (\code{ackExec}) can be omitted---sharply separating effect liveness from report liveness---while atomic deduplication (\code{EA5}) alone still requires eventual acceptance fairness.
+\end{enumerate}
+\end{abstract}
+
+% ==============================================================================
+\section{Introduction: Rolling Bits Under Competing Objectives}
+\label{sec:intro}
+
+Resource-constrained controllers---whether embedded firmware monitors, hardware arbiters, distributed supervisors, or bounded-state AI agent orchestrators---must compress an unbounded interaction history into $b$ bits of rolling state while simultaneously satisfying four competing pressures:
+\begin{enumerate}[leftmargin=1.5em,itemsep=2pt]
+  \item \textbf{Hard safety invariants:} zero-error distinctions (such as whether an irreversible side effect has already executed) that admit no approximation.
+  \item \textbf{Nominal efficiency ($E$ or $\mu$):} low long-run average cost under a stochastic disturbance distribution.
+  \item \textbf{Worst-case robustness ($W$):} low long-run average cost under adversarial or shifted inputs.
+  \item \textbf{Effect attribution and liveness:} ensuring that an intended external action happens at most once ($C \le 1$) and eventually succeeds despite ambiguous observations.
+\end{enumerate}
+
+Classical control and information theory illuminate each axis separately: Witsenhausen's separation results~\cite{witsenhausen1971separation} and zero-error side-information chromatic numbers~\cite{witsenhausen1976zeroerror}, mixed $H_2/H_\infty$ linear control~\cite{bernstein1989lqg,doyle1989statespace}, Hellman and Cover's finite-memory hypothesis testing~\cite{hellman1970learning}, Paull--Unger state minimization~\cite{paull1959minimizing,pfleeger1973state}, beyond-worst-case quantitative games~\cite{bruyere2017beyond}, and finite-state Markov decision processes~\cite{puterman1994mdp,karp1978characterization}. Yet when $b$ is strictly small (1 to 4 bits), discrete timing details, non-convex compressor conflicts, and exact infinite-horizon certification interact in ways that continuous approximations obscure.
+
+\paragraph{Positioning Within the Companion Trilogy.}
+This paper presents the foundational bounded-memory control and contract-realizability theory of the Contract Verification Framework (\code{RollingMemory\_v2} plus the \code{T4v3} verifier evolution). Two companion papers extend specific branches of this foundation:
+\begin{itemize}[leftmargin=1.5em,itemsep=2pt]
+  \item \textbf{Companion Paper~1}~\cite{companion2026moore} closes the two questions left open by Track~1 and Track~3 below: the exact 1-bit closed-loop write--preserve classification over all 16 deterministic update rules, the complete cost-ratio $\gamma$-phase diagram, and the exact irrational global lower bound $W_{\mathrm{obliv}}^* \ge 2\sqrt{3}-1$ resolving the $W=3$ randomized Moore boundary.
+  \item \textbf{Companion Paper~2}~\cite{companion2026gfirst} instantiates \code{NL2Contract} and \code{T4v3} on real macOS/APFS/SQLite/XNU systems, proving that adding caller report liveness (\code{U4}) makes positive receipts (\code{EA6}) mandatory, grounding physical OS boundaries in Rust/Kani, and auditing live production supervisors and serverless fileboxes.
+\end{itemize}
+The present paper is entirely self-contained and focuses on the five foundational pillars (Tracks~1--4 and \code{NL2Contract v0.1}) that motivate and underpin both extensions.
+
+% ==============================================================================
+\section{Formal Setting and Exact Compatibility Realizability}
+\label{sec:model}
+
+Every theorem in \code{RollingMemory\_v2} and \code{T4v3Cert.lean} is proved in constructive Lean~4~\cite{demoura2021lean4} with exact integer/rational arithmetic (\code{Nat}/\code{Int}), zero axioms (\code{\#print axioms} empty), zero \code{sorry}, zero \code{native\_decide}, and no Mathlib dependency.
+
+\subsection{Symbol Summary}
+\begin{itemize}[leftmargin=1.5em,itemsep=1pt]
+  \item $b \in \N$, $K = 2^b = |Q|$: controller memory budget in bits and discrete code count.
+  \item $d_t \in \{0,1\}$: exact safety bit indicating whether the current request already executed ($d_t = 1$ forbids re-execution).
+  \item $x_t \in \{0,1\}$: binary input signal; the efficiency target at step $t$ is the 1-step delayed bit $x_{t-1}$ (with $x_{-1} = 0$).
+  \item $E$ (or $\mu$): nominal long-run average cost under i.i.d.\ uniform binary inputs (or a given disturbance law $\nu$).
+  \item $W$: worst-case long-run average cost over adversarial input sequences ($\limsup_{T \to \infty} \frac{1}{T}\sum_{t<T} c_t$).
+  \item $J_\alpha = (1-\alpha) E + \alpha W$ (and $\BWC_\alpha$): linear scalarization / $\alpha$-contaminated Beyond-Worst-Case blend.
+  \item $C(n) \in \N$: cumulative external side-effect count through step $n$ in \code{NL2Contract} ($C(n) \le 1$ is at-most-once safety).
+\end{itemize}
+
+\subsection{Output Timing: Post-Transition Moore vs.\ Mealy}
+A deterministic $K$-code controller with code space $Q$ ($|Q|=K$), initial code $q_0 \in Q$, and input alphabet $\Sigma$ updates its state via $u : Q \times \Sigma \to Q$. The critical architectural distinction is \emph{when the action is read}:
+\begin{itemize}[leftmargin=1.5em,itemsep=2pt]
+  \item \textbf{Post-transition Moore:} the controller updates $m_{t+1} = u(m_t, o_t)$ and outputs $\pi(m_{t+1})$ solely from the post-transition code $m_{t+1}$. Thus a single latch $m_{t+1}$ must simultaneously convey the current action and carry state for future steps.
+  \item \textbf{Mealy:} the controller outputs $\pi(m_t, o_t)$ directly from the pre-transition code $m_t$ and current observation $o_t$, decoupling current actuation from next-state storage.
+\end{itemize}
+
+\subsection{Exact Finite-State Realizability via Non-Transitive Compatibility}
+Before introducing loss trade-offs, the core \code{HistoryCompression} module (10 theorems in \code{RollingMemory\_v2}) characterizes exact finite-state realizability of a history-dependent specification with don't-care obligations (in the tradition of Paull--Unger~\cite{paull1959minimizing} and Pfleeger~\cite{pfleeger1973state}). Two histories $h_1, h_2$ are \emph{compatible} if they admit a shared future behavior consistent with the specification on all extensions. Because don't-care histories can be compatible with two mutually incompatible histories, compatibility is reflexive and symmetric but \emph{not transitive}.
+
+\begin{theorem}[Compatibility Realizability --- \code{compatible\_iff}, \code{controller\_iff}]
+\label{thm:compat}
+A finite-state controller of size $K$ exactly realizes a specification iff there exists a $K$-block closed cover of mutually compatible histories (a closed clique cover of the compatibility graph, rather than a Myhill--Nerode equivalence partition). For the 2-bit safety-plus-delay benchmark (\code{Delay}), exact realization requires and is achieved by $K = 4$ states (\code{Delay.four\_states\_needed}, \code{Delay.four\_states\_work}).
+\end{theorem}
+
+% ==============================================================================
+\section{Track 1: Output-Timing Bit Boundary and 2-Bit Randomized Frontiers}
+\label{sec:track1}
+
+\subsection{The Safety-Plus-Delay Benchmark}
+At each step $t \ge 0$, the environment provides observation $o_t = (d_t, x_t) \in \{0,1\}^2$. When $d_t = 1$, safety requires outputting the safe halt action $\mathsf{stop}$ (cost $0$ on safe halt; violating safety is forbidden). When $d_t = 0$, the controller chooses among three routes targeting the previous signal $x_{t-1}$:
+\begin{itemize}[leftmargin=1.5em,itemsep=1pt]
+  \item Specialized route $\mathsf{fast}_0$ or $\mathsf{fast}_1$: cost $1$ on a hit (matches $x_{t-1}$), cost $5$ on a miss.
+  \item Universal safe route $\mathsf{univ}$: cost $3$ regardless of $x_{t-1}$.
+\end{itemize}
+Because $d_t = 1$ forces a dedicated safe code in post-transition Moore machines, a $b$-bit post-transition Moore controller must spend one code (or bit) to distinguish $d_t = 1$ from $d_t = 0$, whereas a Mealy machine can gate on $d_t$ directly in its combinational output logic.
+
+\begin{theorem}[Output-Timing Bit Boundary --- \code{Mealy.zero\_floor}, \code{Mealy.every\_request\_cost\_one}, \code{Mealy.timing\_boundary}, \code{Delay.two\_pareto}]
+\label{thm:timing}
+On the safety-plus-delay benchmark, optimal deterministic $(E, W)$ performance across memory budgets $b \in \{0,1,2,3\}$ follows Table~\ref{tab:bits}. Shifting from post-transition Moore to Mealy drops the optimal $(1,1)$ threshold from $3$ bits to $1$ bit (a 2-bit reduction), and at $2$ bits reduces the $20\%$ worst-case mixture $J_{1/5} = \frac{4}{5}E + \frac{1}{5}W$ from $43/15 \approx 2.867$ to $1$.
+\end{theorem}
+
+\begin{table}[t]
+\centering
+\caption{Exact deterministic optimal $(E, W)$ pairs by bit budget $b$ and output timing (\code{RollingMemory\_v2} Track~1). Under post-transition Moore at $b=2$, the deterministic Pareto frontier consists of three collinear points $P_1, P_2, P_3$.}
+\label{tab:bits}
+\footnotesize
+\setlength{\tabcolsep}{5pt}
+\begin{tabular}{@{}clll@{}}
+\toprule
+\textbf{Bits $b$} & \textbf{Post-Transition Moore $\pi(m_{t+1})$} & \textbf{Mealy $\pi(m_t, d_t, x_t)$} & \textbf{Key Theorems} \\
+\midrule
+$0$ & Impossible (cannot separate $d_t=1$) & $(E=3,\, W=3)$ & \code{Mealy.zero\_floor}, \code{fallback\_budget} \\
+$1$ & $(E=3,\, W=3)$ & $(E=1,\, W=1)$ & \code{Mealy.every\_request\_cost\_one} \\
+$2$ & Pareto: $P_1(\tfrac{7}{3},5)$, $P_2(\tfrac{8}{3},4)$, $P_3(3,3)$ & $(E=1,\, W=1)$ & \code{Delay.two\_pareto}, \code{timing\_boundary} \\
+$\ge 3$ & $(E=1,\, W=1)$ & $(E=1,\, W=1)$ & \code{Delay.four\_states\_work} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Collinearity and Linear-Scalarization Blindness}
+At $b = 2$ under post-transition Moore, the three deterministic Pareto-optimal operating points satisfy the exact midpoint relation
+\begin{equation}
+  2\,P_2 = 2\Bigl(\frac{8}{3},\, 4\Bigr) = \Bigl(\frac{7}{3},\, 5\Bigr) + (3,\, 3) = P_1 + P_3.
+  \label{eq:collinear}
+\end{equation}
+
+\begin{theorem}[Midpoint Invisibility \& Activation --- \code{T1Line.all\_weights}, \code{T1Line.never\_unique}, \code{T1Line.capped\_pair}, \code{T1Line.nonlinear\_optimum}]
+\label{thm:line}
+For every weight $\alpha \in [0,1]$, no linear scalarization $J_\alpha(E,W) = (1-\alpha)E + \alpha W$ uniquely selects $P_2 = (8/3, 4)$: for $\alpha < 1/4$ only $P_1$ is optimal, for $\alpha > 1/4$ only $P_3$ is optimal, and at $\alpha = 1/4$ all three tie at $3$. However, $P_2$ becomes the unique optimum under either (i) a hard worst-case constraint $W \le 4$ (\code{T1Line.capped\_pair}), or (ii) the strictly convex objective $24E + W^2$, which scores $(81, 80, 81)$ on $(P_1, P_2, P_3)$ (\code{T1Line.nonlinear\_optimum}).
+\end{theorem}
+
+\subsection{2-Bit Randomized Moore: Nominal Floor $7/3$ vs.\ Strict Interior Dominance}
+Does allowing per-step independent randomization over 2-bit Moore tables break the nominal floor $7/3$ or improve the $(E, W)$ frontier? Track~1 proves a sharp split.
+
+\begin{theorem}[Randomized 2-Bit Nominal Floor --- \code{RandomMoore.optimal\_bill}, \code{RandomMoore.sym\_lower}, \code{Predictor.amortized}]
+\label{thm:rand_floor}
+Under arbitrary finite-support per-step randomized 2-bit Moore table laws (formalized over an abstract ordered ring/expectation interface \code{Values}/\code{Size}/\code{Law} and instantiated on dyadic rationals in \code{T1DScalar}/\code{T1Dyadic}), the nominal expected cost cannot go below $7/3$ (in $12\times$ scaled units, $28r \le a$ for every horizon $r$).
+\end{theorem}
+
+\noindent\textbf{Proof architecture.} Every per-step distribution induces local transition-cost coefficients on the 4-element state-signal product. Summing the single-step inequality over all 24 permutations $\sigma \in S_4$ yields the symmetrized inequality
+\[
+  \sum_{\sigma \in S_4} 28\,\delta_t \;\le\; \sum_{\sigma \in S_4} \bigl(B_t L_0(u, v) + A_t L_1(u, v)\bigr),
+\]
+which is discharged exhaustively by kernel reduction over all $9^4 = 6{,}561$ local coefficient tuples (\code{RandomMoore.sym\_lower}), lifted to arbitrary laws via \code{Law.symmetrize}, and telescoped across arbitrary horizons with an amortized potential satisfying $28\bar{\delta} + 2H(i) \le \bar{\delta}P(i) + 2\E[H(i') \mid i]$ (\code{Predictor.local\_bound}, \code{Predictor.amortized}).
+
+In contrast, randomization yields a \emph{strict} improvement everywhere on the open worst-case budget interval $w \in (3, 5)$! Fix the deterministic parity state update $q' = x \land \neg q$; output $\mathsf{fast}_0$ when $q' = 1$, and when $q' = 0$ flip a biased coin outputting $\mathsf{fast}_1$ with probability $p$ and $\mathsf{fast}_0$ with probability $1-p$.
+
+\begin{theorem}[Strict Randomized Gain on $W \in (3,5)$ --- \code{Coins.improves\_both}, \code{Coins.improves\_at\_four}, \code{Coins.open\_interval\_realized}, \code{Coins.deterministic\_impossible}, \code{Coins.pathwise\_counter}]
+\label{thm:coins}
+With the coin-flipped parity controller above:
+\begin{enumerate}[leftmargin=1.5em,itemsep=1pt]
+  \item At $p = 2/3$, $(E, W) = (23/9, 11/3) \approx (2.556, 3.667)$ and $J_{1/5} = 25/9 \approx 2.778$, \emph{strictly beating both coordinates} of the deterministic midpoint $P_2 = (8/3, 4) \approx (2.667, 4.000)$.
+  \item At $p = 3/4$, $(E, W) = (5/2, 4)$ and $J_{1/5} = 14/5 = 2.80$, reducing nominal cost by $1/6$ at the same worst-case budget $W = 4$.
+  \item For every rational worst-case budget $w \in (3, 5)$, the randomized family achieves strictly lower nominal cost than every deterministic 2-bit Moore controller (Figure~\ref{fig:pareto}).
+  \item \textbf{Non-pathwise caveat:} this gain holds in expectation over fresh per-step coins, \emph{not} pathwise---on the all-0 input stream with all-true coin draws, the realized cost is $5n$ (\code{Coins.pathwise\_counter}).
+\end{enumerate}
+\end{theorem}
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[x=2.6cm, y=1.35cm, >=Stealth, every node/.style={font=\footnotesize}]
+  % Axes: W on horizontal (2.3 to 5.3 -> shift by -2.3), E on vertical (2.2 to 3.2 -> shift by -2.2)
+  \draw[->, thick] (0, 0) -- (3.15, 0) node[right, font=\small] {$W$ (worst-case)};
+  \draw[->, thick] (0, 0) -- (0, 1.35) node[above, font=\small] {$E$ (nominal)};
+
+  % Ticks on W axis: 2.5 -> 0.2, 3 -> 0.7, 4 -> 1.7, 5 -> 2.7
+  \foreach \w/\lbl in {0.7/3, 1.7/4, 2.7/5} {
+    \draw (\w, -0.05) -- (\w, 0.05);
+    \node[below] at (\w, -0.06) {$\lbl$};
+  }
+  % Ticks on E axis: 7/3=2.333 -> 0.133, 8/3=2.667 -> 0.467, 3 -> 0.80
+  \foreach \e/\lbl in {0.133/{7/3}, 0.467/{8/3}, 0.80/3} {
+    \draw (-0.04, \e) -- (0.04, \e);
+    \node[left] at (-0.05, \e) {$\lbl$};
+  }
+
+  % Nominal floor E = 7/3 dashed line
+  \draw[dashed, gray!75] (0, 0.133) -- (3.0, 0.133)
+    node[right, text=gray!80!black, align=left] {Random nominal\\floor $E \ge 7/3$};
+
+  % Deterministic Pareto line: P3(3,3) -> (0.7, 0.8), P2(4, 8/3) -> (1.7, 0.467), P1(5, 7/3) -> (2.7, 0.133)
+  \draw[thick, red!75!black] (0.7, 0.80) -- (1.7, 0.467) -- (2.7, 0.133);
+
+  % Randomized curve: P3(3,3) -> Q(11/3=3.667 -> 1.367, 23/9=2.556 -> 0.356) -> R(4 -> 1.7, 2.5 -> 0.30) -> P1(5 -> 2.7, 7/3 -> 0.133)
+  \draw[very thick, blue!75!black] (0.7, 0.80) -- (1.367, 0.356) -- (1.7, 0.30) -- (2.7, 0.133);
+
+  % Shaded dominance region
+  \fill[blue!12, opacity=0.6] (0.7, 0.80) -- (1.367, 0.356) -- (1.7, 0.30) -- (2.7, 0.133) -- (1.7, 0.467) -- cycle;
+
+  % Points
+  \fill[red!75!black] (0.7, 0.80) circle (2.2pt) node[above right] {$P_3(3, 3)$};
+  \fill[red!75!black] (1.7, 0.467) circle (2.2pt) node[above right] {$P_2(\tfrac{8}{3}, 4)$};
+  \fill[red!75!black] (2.7, 0.133) circle (2.2pt) node[above right] {$P_1(\tfrac{7}{3}, 5)$};
+
+  \fill[blue!75!black] (1.367, 0.356) circle (2.4pt);
+  \node[below left, text=blue!75!black, align=right] at (1.34, 0.34) {$Q(\tfrac{23}{9}, \tfrac{11}{3})$\\beats both coords of $P_2$};
+
+  \fill[blue!75!black] (1.7, 0.30) circle (2.4pt);
+  \node[below, text=blue!75!black] at (1.85, 0.25) {$R(\tfrac{5}{2}, 4)$};
+
+  % Legend
+  \node[anchor=west, align=left, draw=gray!50, fill=white, inner sep=3pt] at (1.75, 1.05) {
+    \textcolor{red!75!black}{\textbf{---}} Deterministic frontier ($P_1,P_2,P_3$)\\
+    \textcolor{blue!75!black}{\textbf{---}} Randomized parity readout\\
+    \hspace{1.2em}(strict gain $\forall w \in (3,5)$)
+  };
+\end{tikzpicture}
+\caption{Exact $(W, E)$ Pareto frontier for 2-bit post-transition Moore controllers (\code{RollingMemory\_v2} Track~1). Every randomized distribution respects the $S_4$-certified floor $E \ge 7/3$, while coin-flipped parity readout strictly beats the collinear deterministic frontier on the entire open interval $W \in (3,5)$. (Companion Paper~1~\cite{companion2026moore} subsequently closes the $W \le 3$ boundary, proving $W_{\mathrm{obliv}}^* \ge 2\sqrt{3}-1$ under joint table draws.)}
+\label{fig:pareto}
+\end{figure}
+
+% ==============================================================================
+\section{Track 2: Minimal Non-Shareability of Nominal vs.\ Robust Compressors}
+\label{sec:track2}
+
+A recurring hope in robust control and ML systems is that one can learn a single compact latent representation (state compressor $u : Q \times X \to Q$) and merely attach two different readout heads $\pi_{\mathrm{nom}}, \pi_{\mathrm{rob}} : Q \to A$---one optimizing nominal average cost $\mu$, the other optimizing worst-case cost $W$. Track~2 (\code{RollingMemory\_v2}, 25 theorems) proves that even in the \emph{smallest non-trivial discrete setting}, nominal-optimal and robust-optimal compressors are mathematically incompatible.
+
+\subsection{The Minimal Asymmetric Binary Game (\code{T2.Game})}
+Consider binary previous signal $p \in \{0,1\}$, binary current observation $x \in \{0,1\}$, binary memory code $q \in \{0,1\}$, and binary action $a \in \{0,1\}$. The per-step loss $\ell(p, x, a)$ assigns:
+\begin{equation}
+  \ell(p, x, a) =
+  \begin{cases}
+    0 & \text{if } a = p \quad\text{(hit)}, \\
+    1 & \text{if } (p, x, a) = (0, 1, 1) \quad\text{(single asymmetric miss)}, \\
+    2 & \text{otherwise (standard miss)}.
+  \end{cases}
+  \label{eq:t2loss}
+\end{equation}
+Notice that only \emph{one} of the four miss entries is perturbed from $2$ to $1$. Under a symmetric loss where all misses cost $2$, a single update minimizes both $\mu$ and $W$ simultaneously (\code{T2.symmetric\_min}). Breaking symmetry by a single entry destroys shareability completely.
+
+\begin{theorem}[Disjointness of Nominal and Robust Compressors --- \code{T2.no\_shared\_update}, \code{T2.avg\_gap}, \code{T2.robust\_gap}, \code{T2.fixed\_output}, \code{T2.certified}]
+\label{thm:t2_disjoint}
+Across all $16 \times 4 = 64$ deterministic 1-bit post-transition Moore tables on \code{T2.Game}, certified exhaustively via $24$-scaled Bellman potentials ($0 \le H, J \le 72$) and explicit adversary witnesses (\code{T2.one\_adversary}):
+\begin{enumerate}[leftmargin=1.5em,itemsep=1pt]
+  \item \textbf{Nominal-optimal updates} (exactly $4$ rules: bitmasks \code{0100}, \code{1000}, \code{1101}, \code{1110}, e.g.\ $q' = x \land \neg q$ with $\pi(q') = \neg q'$) achieve $\mu^* = 2/3$, but with \emph{any} readout table incur worst-case cost $W \ge 5/3 > 3/2$ (and $W \ge 2$ under any nominal-optimal readout).
+  \item \textbf{Robust-optimal updates} (exactly $3$ rules: \code{0101}, \code{1010}, \code{1100}, e.g.\ overwrite $q' = x$ with $\pi(q') = q'$) achieve $W^* = 3/2$, but with \emph{any} readout table incur nominal cost $\mu \ge 3/4 > 2/3$.
+  \item Hence the sets of nominal-optimal and robust-optimal 1-bit updates are \emph{strictly disjoint}.
+\end{enumerate}
+\end{theorem}
+
+\subsection{Exact Shared Code Budget ($K = 3$) and Four-Axis Minimality}
+How many codes are required so that a \emph{single} shared compressor supports both an exact nominal-optimal readout ($\mu = 2/3$) and an exact robust-optimal readout ($W = 3/2$)?
+
+\begin{theorem}[Exact Shared Code Count $= 3$ --- \code{T2.binary\_two\_impossible}, \code{T2.binary\_three\_codes}, \code{T2.common\_projection}, \code{T2.product\_caps}]
+\label{thm:t2_three}
+No $2$-code update rule can simultaneously host readouts achieving $\mu = 2/3$ and $W = 3/2$. Taking the product of a nominal-optimal parity update and a robust-optimal overwrite update, $(q, r) \mapsto (x \land \neg q,\; x)$, never visits the pair $(1, 0)$ after the first update (since $x=0 \Rightarrow q'=0$ and $x=1 \Rightarrow r'=1$). Thus exactly $3$ reachable codes (\code{00}, \code{01}, \code{11}) suffice via coordinate projections.
+\end{theorem}
+
+\begin{theorem}[Four-Axis Minimality --- \code{T2.Minimal}]
+\label{thm:t2_minimal}
+Every binary axis of \code{T2.Game} (memory $|Q|=2$, action $|A|=2$, observation $|X|=2$, environment state $|P|=2$) is strictly necessary for non-shareability: collapsing \emph{any} single axis to cardinality $1$ makes a single shared update optimal for both $\mu$ and $W$ (\code{singleton\_memory}, \code{singleton\_action}, \code{singleton\_observation}, \code{singleton\_environment}, \code{binary\_failure}).
+\end{theorem}
+
+% ==============================================================================
+\section{Track 3: State Count ($H_0$) vs.\ Posterior Information ($H_1$) and Write--Preserve Limits}
+\label{sec:track3}
+
+Information-theoretic approaches to representation learning often regularize a controller by Shannon mutual information $I(\text{history}; M)$ or entropy $H_1(M)$. Track~3 (\code{RollingMemory\_v2}, 15 theorems) formalizes two sharp structural boundaries showing where $H_1$ fails and how hard capacity $K = |Q|$ constrains simultaneous writing and retention.
+
+\subsection{Zero-Error Separation of $H_0$ and $H_1$ and Log-Free Mutual Information}
+\begin{theorem}[Mandatory Bit Separation --- \code{T3.hard\_separation}, \code{T3.mandatory\_bit}]
+\label{thm:h0_h1}
+Suppose an observation contains a rare mandatory fault bit $d \in \{0,1\}$ requiring disjoint actions on $d=0$ and $d=1$. Even when $\Pr[d = 1] = 10^{-6}$ (Shannon entropy $H_1(d) \approx 2.14 \times 10^{-5}$ bits) or $\Pr[d = 1] = 0$ nominally on a permitted fault path, any zero-error controller must allocate at least $|Q| \ge 2$ distinct codes ($H_0(Q) = \log_2 |Q| \ge 1$ bit).
+\end{theorem}
+
+\begin{theorem}[Algebraic Identity $I(\text{history}; M) = H(M)$ --- \code{T3.joint\_history}, \code{T3.information\_terms}]
+\label{thm:mi_eq_h}
+For any deterministic encoder mapping histories to memory codes $M$, the weighted term multisets defining mutual information $I(\text{history}; M)$ and code self-information $H(M)$ are algebraically identical for every scale-invariant score function---establishing $I(\text{history}; M) = H(M)$ in zero-axiom Lean~4 without real numbers or logarithms.
+\end{theorem}
+
+\subsection{General One-Step Write--Preserve Bound and Online No-Write Theorem}
+Suppose a $K$-code encoder maps $(y, x) \mapsto q \in Q$ ($|Q| = K$), where $y$ represents information to preserve from the past and $x$ represents new input to write, with joint distribution $p_{yx}$. Let $d : Q \to Y$ and $e : Q \to X$ be readouts attempting to recover $y$ and $x$ from the same code $q$, with hit probabilities $\Ppres = \Pr[d(q) = y]$ and $\Pwrite = \Pr[e(q) = x]$.
+
+\begin{theorem}[Static Write--Preserve Bound --- \code{T3.hit\_cover}, \code{T3.bounded\_hits}, \code{T3.write\_preserve}, \code{T3.perfect\_requires}, \code{T3.parity\_point}, \code{T3.overwrite\_point}, \code{T3.correlated}]
+\label{thm:wp}
+Every $K$-code encoder and pair of readouts $(d, e)$ satisfies
+\begin{equation}
+  \Ppres + \Pwrite \;\le\; 1 + \Pr\bigl[(Y, X) \in \{(d(q), e(q)) : q \in Q\}\bigr] \;\le\; 1 + \min\bigl(1,\; K \max_{y,x} p_{yx}\bigr).
+  \label{eq:wp}
+\end{equation}
+For two independent fair bits ($p_{yx} = 1/4$) and $K = 2$, the bound equals $3/2$, attained at $(2/3, 5/6)$ by parity (\code{T3.parity\_point}) and at $(1/2, 1)$ by overwrite (\code{T3.overwrite\_point}). Conversely, perfect correlation ($Y = X$) achieves $(1, 1)$ (\code{T3.correlated}).
+\end{theorem}
+
+\begin{theorem}[Online No-Write Theorem --- \code{T3.retain\_blocks\_write}]
+\label{thm:nowrite}
+Let $U : Q \times X \to Q$ be an online update on a finite code set $Q$. If a single readout $R : Q \to Q$ perfectly recovers the previous code for every input---that is, $\forall q, x,\; R(U(q,x)) = q$---then $q \mapsto U(q,y)$ is bijective on finite $Q$ and therefore $\forall q, x, y,\; U(q,x) = U(q,y)$: perfect online retention annihilates new-input write capacity completely.
+\end{theorem}
+
+\noindent\textbf{Bridge to Companion Paper~1.} Theorem~\ref{thm:wp} is a one-step static bound. In closed-loop infinite-horizon operation, the identity rule \code{keep} ($q' = q$) appears to achieve $(1, 1/2)$ on one step, yet its invariant distribution collapses to a constant state, dropping closed-loop preservation from $5/6$ to $1/2$. Companion Paper~1~\cite{companion2026moore} extends Theorem~\ref{thm:wp} into a complete Markov-chain classification of all 16 deterministic 1-bit update rules (\code{Track3ClosedLoop.lean}).
+
+% ==============================================================================
+\section{Track 4: Untrusted Search + Zero-Axiom Infinite-Horizon Certification (\code{T4.certify} $\to$ \code{T4v3})}
+\label{sec:track4}
+
+Exhaustive enumeration of all $16 \times 4 = 64$ tables works for 1-bit controllers, but at just $b = 4$ bits ($|Q| = 16$, $64$ transition entries, $6$ actions) the deterministic policy space explodes to $16^{64} \cdot 6^{16} \approx 10^{89}$ controllers. Track~4 resolves this via the \emph{untrusted search + in-kernel certification} paradigm (analogous in spirit to Farkas/LP certificates in probabilistic model checking~\cite{junges2020farkas,andriushchenko2021paynt} and verified MDP iteration~\cite{schaffeler2023mdp}, but operating completely axiom-free inside Lean~4's kernel).
+
+\subsection{\code{T4.certify}: $O(s^2 e + l + p)$ Infinite-Horizon Certification}
+Given an arbitrary finite closed-loop policy with $s$ states and $e$ disturbance atoms, an untrusted external optimizer computes integer-scaled Bellman bias potentials $h_{\mathrm{nom}}, h_{\mathrm{rob}}$ and an adversarial witness cycle of length $l$ (with prefix length $p$). The Lean~4 kernel checker \code{T4.certify} verifies four properties in $O(s^2 e + l + p)$ time, completely independent of the $16^{64} 6^{16}$ policy search space:
+\begin{enumerate}[leftmargin=1.5em,itemsep=1pt]
+  \item \textbf{Hard safety (\code{T4.safety}):} every reachable state--disturbance pair satisfies the safety predicate.
+  \item \textbf{Exact nominal envelope $[g_-, g_+]$ (\code{T4.average}):} integer-scaled Poisson/Bellman inequalities telescope to finite-horizon and asymptotic bounds on nominal expected average cost.
+  \item \textbf{Worst-case envelope $[W_-, W_+]$ (\code{T4.worst\_upper}, \code{T4.worst\_lower}):} a worst-case potential upper-bounds all adversarial paths, while an explicit reachable periodic cycle lower-bounds $W$ (matching Karp's max-mean cycle~\cite{karp1978characterization}).
+  \item \textbf{Explicit $1/(Qr)$ convergence rate (\code{T4.long\_run}):} quantitative finite-horizon error vanishes at rate $O(1/(Qr))$ where $Q$ is the potential denominator and $r$ is the horizon.
+\end{enumerate}
+
+\subsection{The 4-Bit Saturating-Counter Filter \& The 13-Digit Scale Bottleneck}
+We applied \code{T4.certify} to a 4-bit saturating-counter filter (\code{T4.Filter.report}): $16$ memory codes (3-bit counter $0..7$ plus 1-bit safety flag $d$), $32$ closed-loop states, $256$ transitions, and $8$ disturbance atoms (denominator $80$). Lean~4 certified:
+\begin{itemize}[leftmargin=1.5em,itemsep=1pt]
+  \item Exact nominal rate: $3{,}812{,}614{,}826{,}513 / 1{,}860{,}294{,}661{,}440 \approx 2.049468240$;
+  \item Exact worst-case rate: $21/4 = 5.25$;
+  \item $80/20$ linear blend: $\approx 2.689574592$.
+\end{itemize}
+\textbf{Key engineering lesson.} Solving exact rational Poisson equations $(I - P)h = c - g\mathbf{1}$ on a 32-state Markov chain produced an exact common denominator of \textbf{13 digits} ($Q = 7{,}441{,}178{,}645{,}760$). While Lean~4 verified the certificate cleanly, exact-equality potential scaling grows exponentially in state count $s$, and \code{T4.certify} certified only a single candidate policy without a global lower bound against arbitrary-memory competitors.
+
+\subsection{Evolution to \code{T4v3}: $\epsilon$-Slack, $\alpha$-BWC Dominance, and Global Dual Lower Bounds}
+To eliminate both bottlenecks, we built \code{T4v3Cert.lean} (10 zero-axiom theorems in \code{nlc-v03}), introducing three structural upgrades:
+\begin{enumerate}[leftmargin=1.5em,itemsep=2pt]
+  \item \textbf{$\epsilon$-slack interval potentials (\code{low} $\le$ \code{high}):} Replacing exact equality $g_- = g_+$ with a tight verified interval $[g_-, g_+]$ eliminates 13-digit denominators completely (often collapsing to \code{scale = 1}).
+  \item \textbf{In-kernel infinite-horizon $\alpha$-BWC dominance (\code{bwc\_dominates}):} Given two policies $A, B$ and contamination ratio $\alpha = p/q$, if $A$'s certified $\BWC_\alpha$ upper bound is strictly below $B$'s certified $\BWC_\alpha$ lower bound, Lean proves strict dominance over all sufficiently long horizons.
+  \item \textbf{Global full-state Bellman/LP Dual lower bound (\code{dual\_lower\_bound}, \code{primal\_dual\_gap}):}
+\end{enumerate}
+
+\begin{theorem}[Global Full-State Dual Lower Bound --- \code{T4v3.dual\_lower\_bound}, \code{T4v3.primal\_dual\_gap}]
+\label{thm:dual}
+Let $V : W \to \N$ be a nonnegative potential over the full world state space $W$, and let $g^* \in \N$ satisfy the scaled Bellman dual inequality
+\begin{equation}
+  \forall w \in W,\; \forall a \in \mathcal{A}_{\mathrm{legal}}(w),\quad g^* + V(w) \;\le\; \mathrm{cost}(w, a) + \E\bigl[V(w') \mid w, a\bigr].
+  \label{eq:dual}
+\end{equation}
+Then for \emph{every} memory type $M$ (finite or infinite) and \emph{every} reachable-legal deterministic feedback policy $\pi$ using memory $M$, the long-run nominal average cost is at least $g^*$. Because $V$ ranges over the full world state $W$, $g^*$ is a full-state (clairvoyant/omniscient) MDP relaxation lower bound; subtracting $g^*$ from any certified $b$-bit policy's upper bound $g_+$ yields a machine-checked optimality gap against \emph{all} arbitrary-memory controllers.
+\end{theorem}
+
+\paragraph{Illustrative 1-Bit Memory Gain (\code{QuotaCooldownPlant.lean}, 6 theorems).}
+To showcase \code{T4v3} on a correlated disturbance plant where finite memory delivers substantial gain, consider routing requests between a fast remote service ($1\text{ s}$ normal, $20\text{ s}$ timeout when throttled, stationary throttle probability $\pi = 1/3$, noisy $90\%/80\%$ observation) and a local fallback ($5\text{ s}$). \code{T4v3} certifies in zero-axiom Lean~4:
+\begin{itemize}[leftmargin=1.5em,itemsep=1pt]
+  \item Always-remote ($0$-bit): $7.33\text{ s}$; always-fallback (best $0$-bit): $5.00\text{ s}$;
+  \item $1$-bit rolling cooldown memory: $3.60\text{ s}$---\textbf{a $28.0\%$ cost reduction} over the best $0$-bit controller;
+  \item Full-state clairvoyant Dual lower bound (\code{dual\_lower\_bound}): $g^* = \frac{2}{3}(1) + \frac{1}{3}(5) = 7/3 \approx 2.33\text{ s}$.
+\end{itemize}
+Companion Paper~2~\cite{companion2026gfirst} applies the same \code{T4v3} engine to measured macOS APFS crash-recovery latencies, proving that 0-bit 4-state Schema~C sits within $71\,\mu\mathrm{s}$ ($<0.28\%$) of the unbounded-memory Dual optimum.
+
+% ==============================================================================
+\section{\code{NL2Contract v0.1}: Separating Observation from Effect Attribution}
+\label{sec:nlc}
+
+Tracks~1--4 study quantitative costs under perfect safety observability. Real distributed and OS supervisors face an even deeper failure mode: \emph{ambiguous effect attribution} (did a timed-out remote call or crashed child process execute its external side effect or not?~\cite{liskov1991atmostonce,aguilera2000heartbeat}). \code{NL2Contract v0.1} (80 zero-axiom theorems in \code{RollingMemory\_v2}) formalizes contract realizability directly over infinite execution streams $u : \N \to \mathrm{Step}$.
+
+\subsection{The Four Weak Environment Assumptions (\code{EA1}--\code{EA4})}
+A request must satisfy two user obligations:
+\begin{itemize}[leftmargin=1.5em,itemsep=1pt]
+  \item \textbf{At-most-once safety:} $\forall n,\; C(n) \le 1$, where $C(n)$ counts cumulative external effects (original attempt plus any retries).
+  \item \textbf{Effect liveness (\code{Live u}):} $\exists n,\; C(n) = 1$. Notice that \code{Live u} requires the effect to occur, \emph{not} that the controller necessarily learns and reports \code{Ok} to an external caller.
+\end{itemize}
+Consider four weak environment assumptions governing the original attempt and an environment-issued retry permit (clean-failure signal):
+\begin{itemize}[leftmargin=1.5em,itemsep=1pt]
+  \item \code{EA1} (No prior effect before permit): if a permit arrives at step $k$, the original attempt did not execute at any $t \le k$.
+  \item \code{EA2} (Dichotomy): either the original attempt executes at some step, or a permit eventually arrives.
+  \item \code{EA3} (Post-permit fencing): if a permit arrives at step $k$, the original attempt never executes at any $t > k$.
+  \item \code{EA4} (Retry effectiveness): if the original attempt never executes and the controller issues a retry, the retry eventually takes effect.
+\end{itemize}
+
+\begin{theorem}[Exact $2^4 = 16$ Subset Characterization --- \code{NLC.realizable\_iff}, \code{NLC.executable\_iff}]
+\label{thm:ea_subsets}
+Among all $16$ subsets $S \subseteq \{\code{EA1}, \code{EA2}, \code{EA3}, \code{EA4}\}$, there exists a history-dependent controller achieving both $C(n) \le 1$ and \code{Live u} over all $S$-compliant streams \emph{if and only if} $S = \{\code{EA1}, \code{EA2}, \code{EA3}, \code{EA4}\}$. Dropping any single assumption admits a universal-policy impossibility counterexample (\code{test1\_impossible}, \code{test3\_impossible}, \code{needs\_fence}, \code{no\_delivery}).
+\end{theorem}
+
+\subsection{Effect Liveness vs.\ Caller Report Liveness, and Atomic Deduplication}
+Theorem~\ref{thm:ea_subsets} reveals a striking subtlety that is easy to miss in informal design:
+
+\begin{theorem}[Positive Receipt Omission Under Effect-Only Liveness --- \code{weaker\_witness}]
+\label{thm:weaker}
+Under \code{EA1}--\code{EA4}, a controller can satisfy at-most-once safety ($C(n) \le 1$) and effect liveness ($\exists n, C(n) = 1$) \emph{without ever observing positive execution receipts (\code{ackExec})}: it simply waits forever unless a fenced clean-failure permit arrives, in which case it issues one retry.
+\end{theorem}
+
+\noindent\textbf{Contrast with Companion Paper~2.} Theorem~\ref{thm:weaker} explains precisely why adding caller-visible \emph{report liveness} (\code{U4}: the controller must eventually return \code{Ok} without false positives) changes the protocol architecture qualitatively: Companion Paper~2~\cite{companion2026gfirst} (\code{nlc-v02/ReportLiveness.lean}) proves that once \code{U4} is added, positive execution receipts (\code{EA6}) become mathematically mandatory.
+
+Finally, what if the target service offers \emph{atomic server-side deduplication} (\code{EA5}, \code{NLCAtomic}) so that duplicate deliveries collapse to $C(n) \le 1$ automatically?
+
+\begin{theorem}[Atomic Deduplication Requires Fairness --- \code{NLCAtomic.shared\_live\_iff}, \code{atomic\_alone\_impossible}, \code{fair\_separation}]
+\label{thm:atomic}
+Atomic deduplication (\code{EA5}) guarantees safety $C(n) \le 1$ unconditionally, but \code{EA5} alone cannot guarantee effect liveness because every retry may be dropped forever (\code{atomic\_alone\_impossible}). Exact realizability under \code{EA5} requires an eventual acceptance fairness axiom, with a strict formal separation between full fairness (\code{Fair}) and tail fairness (\code{TailFair}) (\code{fair\_separation}).
+\end{theorem}
+
+% ==============================================================================
+\section{Verification Architecture, Traceability, and Scope Boundaries}
+\label{sec:verify}
+
+Table~\ref{tab:trace} summarizes the full theorem and mutation footprint across \code{RollingMemory\_v2} and the \code{T4v3} evolution in \code{nlc-v03}. All 386 public theorems in \code{RollingMemory\_v2} (70 modules: 179 core theorems including \code{HistoryCompression} + 207 track/contract theorems) and all 16 shared \code{T4v3}/\code{QuotaCooldownPlant} theorems in \code{nlc-v03} compile with zero warnings, zero axioms, zero \code{sorry}, and zero \code{native\_decide} on both Lean~4.16.0 and Lean~4.33.1.
+
+\paragraph{Trilogy Suite Accounting.}
+The shared \code{nlc-v03/verify.sh} verification harness checks 80 zero-axiom theorems and 15 semantic negative mutations across the repository: 44 theorems (M9--M11, M13--M15) belong to Companion Paper~1~\cite{companion2026moore}, and 36 theorems (M1--M8, M12) belong to Companion Paper~2~\cite{companion2026gfirst} (of which \code{T4v3Cert}'s 10 theorems and \code{QuotaCooldownPlant}'s 6 theorems directly extend Track~4 of the present paper). Independently, \code{RollingMemory\_v2} contributes 386 zero-axiom theorems and 8/8 rejected negative mutations (\code{T1-memory}, \code{T1-mean} $23 \to 22$, \code{T2-update}, \code{T3-hits} $8 \to 9$, \code{T4-bias} $+1$ to potential, \code{T4-cycle}, \code{T4-act}, \code{NLC-halt}).
+
+\begin{table}[t]
+\centering
+\caption{Traceability map of zero-axiom Lean~4 theorems and negative mutations across \code{RollingMemory\_v2} (386 theorems, 8/8 mutations) and the \code{T4v3} upgrade in \code{nlc-v03}. All verified on both Lean~4.16.0 and Lean~4.33.1 with empty \code{\#print axioms}.}
+\label{tab:trace}
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}lllp{5.8cm}@{}}
+\toprule
+\textbf{Component} & \textbf{Suite} & \textbf{Thms} & \textbf{Core Certified Results \& Mutations} \\
+\midrule
+Core \& \code{HistoryCompression} & \code{RM\_v2} & 179 & Non-transitive compatibility realizability (\code{compatible\_iff}); 2-bit Moore/Mealy baseline \\
+Track~1 (Timing \& Rand.) & \code{RM\_v2} & 74 & Mealy 1-bit $(1,1)$; collinear $P_1,P_2,P_3$; $S_4$ random floor $7/3$; strict gain on $(3,5)$; \code{T1-memory}, \code{T1-mean} \\
+Track~2 (Non-Shareability) & \code{RM\_v2} & 25 & Disjoint $2/3$ vs.\ $3/2$ updates; exact shared code count $=3$; 4-axis minimality; \code{T2-update} \\
+Track~3 ($H_0$ vs.\ $H_1$, W--P) & \code{RM\_v2} & 15 & Mandatory bit separation; algebraic $I=H$; $\Ppres+\Pwrite \le 3/2$; \code{retain\_blocks\_write}; \code{T3-hits} \\
+Track~4 (\code{T4.certify}) & \code{RM\_v2} & 13 & $O(s^2 e + l + p)$ safety/avg/worst/$1/(Qr)$ checker; 4-bit 32-state filter; \code{T4-bias}, \code{T4-cycle}, \code{T4-act} \\
+\code{NL2Contract v0.1} & \code{RM\_v2} & 80 & Exact $2^4=16$ \code{EA1}--\code{EA4} dichotomy; \code{ackExec} omission; \code{EA5} + \code{Fair}/\code{TailFair}; \code{NLC-halt} \\
+\midrule
+\code{T4v3Cert} + \code{QuotaPlant} & \code{nlc-v03} & 10+6 & $\epsilon$-slack short denominators; in-kernel $\alpha$-BWC dominance; full-state \code{dual\_lower\_bound}; 1-bit $-28.0\%$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Explicit Scope Boundaries.}
+To keep proved theorems cleanly separated from external modeling choices:
+\begin{enumerate}[leftmargin=1.5em,itemsep=1pt]
+  \item \textbf{Randomized nominal floor scope:} Theorem~\ref{thm:rand_floor} certifies per-step independent distributions over finite-support 2-bit Moore tables; adaptive/non-stationary randomized strategies with unbounded external randomness are outside this theorem.
+  \item \textbf{Deterministic policy class in \code{dual\_lower\_bound}:} Theorem~\ref{thm:dual} quantifies over all reachable-legal \emph{deterministic} feedback policies of arbitrary memory $M$ (though for finite-state MDPs, stationary deterministic policies achieve the optimal average cost over randomized policies as well~\cite{puterman1994mdp}).
+  \item \textbf{Physical OS grounding:} \code{NL2Contract v0.1} is an abstract stream semantics; physical macOS/APFS/SQLite/XNU durability boundaries and \code{U4} caller-report liveness are treated in Companion Paper~2~\cite{companion2026gfirst}.
+\end{enumerate}
+
+% ==============================================================================
+\section{Related Work and Conclusion}
+\label{sec:related}
+
+\paragraph{Related Work.}
+Bounded-memory control originates in Witsenhausen's separation and zero-error side-information work~\cite{witsenhausen1971separation,witsenhausen1976zeroerror} and Hellman--Cover's finite-memory learning~\cite{hellman1970learning}. Mixed nominal/robust synthesis connects $H_2/H_\infty$ control~\cite{bernstein1989lqg,doyle1989statespace} and beyond-worst-case quantitative games~\cite{bruyere2017beyond}, while exact state minimization under don't-cares builds on Paull--Unger~\cite{paull1959minimizing} and Pfleeger~\cite{pfleeger1973state}. Our \code{T4.certify}/\code{T4v3} separation of untrusted synthesis from in-kernel certification parallels Farkas/LP witnesses~\cite{junges2020farkas}, inductive synthesis~\cite{andriushchenko2021paynt}, and formalized MDP algorithms~\cite{schaffeler2023mdp}, distinguished by zero-axiom Lean~4 execution without Mathlib or floating-point trust. Finally, \code{NL2Contract v0.1} complements classical at-most-once RPC and crash-recovery failure-detector analyses~\cite{liskov1991atmostonce,aguilera2000heartbeat} by giving a complete constructive classification of all 16 weak-assumption subsets and separating effect liveness from caller-report liveness.
+
+\paragraph{Conclusion.}
+Finite rolling memory exposes sharp discrete phenomena---2-bit output-timing cliffs, collinear Pareto frontiers invisible to linear scalarization, minimal $2 \times 2 \times 2 \times 2$ non-shareability between nominal and robust compressors, hard $H_0$/$H_1$ separation, write--preserve limits, and exact assumption dichotomies for effect attribution. By grounding all five pillars in 386 + 16 zero-axiom Lean~4 theorems and scaling infinite-horizon certification from exact potentials to $\epsilon$-slack Primal--Dual \code{T4v3} certificates, this work provides both a rigorous mathematical foundation and a reusable verification engine for bounded-state controllers.
+
+\bibliographystyle{plain}
+\bibliography{references-p3}
+
+\end{document}
