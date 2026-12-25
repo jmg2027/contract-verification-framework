@@ -2,7 +2,7 @@
 
 > **AI가 코드를 작성하는 시대에, 사람이 줄 단위 코드 리뷰 없이도 시스템의 안전성과 비용을 어떻게 믿을 수 있는가?**
 >
-> **Lean 4 0공리 형식 증명 (467개 정리)** ↔ **Rust / Kani CBMC 순수 코어 (6개 하네스 · 전이표 전수 동치)** ↔ **실제 macOS APFS/SQLite/XNU 결함 주입 (12종 · `nlc_strict_fullfsync` VFS · `tree.lock` 고아 손자 가드)** ↔ **다중 요청 Primal–Dual 비용·펜싱·닫힌 루프·확률 Moore 파레토 샌드위치($2.40 \le W^* \le 2.4756$)·일반 $\gamma$ 상전이 이론**을 하나의 양방향 폐루프로 연결한 계약 우선(Contract-First) 검증 프레임워크입니다.
+> **Lean 4 0공리 형식 증명 (484개 정리)** ↔ **Rust / Kani CBMC 순수 코어 (6개 하네스 · 전이표 전수 동치)** ↔ **실제 macOS APFS/SQLite/XNU 결함 주입 (12종 · `nlc_strict_fullfsync` VFS · `tree.lock` 고아 손자 가드)** ↔ **다중 요청 Primal–Dual 비용·펜싱·닫힌 루프·확률 Moore 정확 무리수 전역 하한($W_{\text{obliv}}^* \ge 2\sqrt{3}-1 \approx 2.46410$)·일반 $\gamma$ 상전이 이론**을 하나의 양방향 폐루프로 연결한 계약 우선(Contract-First) 검증 프레임워크입니다.
 
 ---
 
@@ -29,7 +29,7 @@ flowchart TD
     A1["1막 · 원형 이론 (RollingMemory_v2)\n제한 기억 b비트 제어기 & 계약 실현 가능성\nLean 4 386개 정리 · 공리 0"]
     A2["2막 · 방법론 전환 & OS 계약 연역 (nlc-v02)\n'실패 열거' → '공식 인터페이스 약속(G-first) 연역'\nU4 보고 진행성 · Lock-Before-Read · 비대칭 F_FULLFSYNC\nLean 4 18개 정리 · 공리 0 · 오류 주입 6/6"]
     A3["3막 · 실제 macOS 접지 & 실측 (ref-impl)\nRust 순수 코어(Kani 6/6) + 번들 SQLite · 커스텀 strict VFS · tree.lock\n12종 SIGKILL/고아 손자/VFS 폴백 차단 결함 주입 · APFS 실측(41~66배)"]
-    A4["4막 · 실측 피드백 → 다중 요청·확률 파레토·γ 상전이 통합 이론 (nlc-v03)\nT4v3 (ε-slack + Dual + α-BWC) · SpecBisim · Track 3 닫힌 루프 · Track 1 파레토 샌드위치 & γ 상전이\nAPFS(갭 ≤ 71 µs) · 쿼터(1비트 28% 절감) · U3 실전 원장(TTL+EBUSY) · POSIX link() · 12/5 ≤ W* ≤ 557/225\nLean 4 63개 정리 · 공리 0 · 의미론적 오류 주입 13/13"]
+    A4["4막 · 실측 피드백 → 다중 요청·확률 정확 하한(2√3-1)·γ 상전이 통합 이론 (nlc-v03)\nT4v3 (ε-slack + Dual + α-BWC) · SpecBisim · Track 3 닫힌 루프 · Track 1 정확 무리수 하한 2√3-1 ≤ W* ≤ 557/225 & γ 상전이\nAPFS(갭 ≤ 71 µs) · 쿼터(1비트 28% 절감) · U3 실전 원장(TTL+EBUSY) · POSIX link() · 2차 Taylor Model + ℤ[√3] 국소 대수\nLean 4 80개 정리 · 공리 0 · 의미론적 오류 주입 15/15"]
     A5["5막 · 실제 운영 코드 감사 검증\n연역한 규약을 실제 로컬 데몬 & 파일박스 비동기 워커에 적용\n→ 시스템 libsqlite3 치환, 멀티스레드 fork(), 미펜싱 영수증 덮어쓰기 등 실전 결함 12건 적발"]
 
     A1 -->|"질문: '호출자 보고(U4)'와 실제 OS를 넣으면?"| A2
@@ -76,7 +76,7 @@ flowchart TD
 2. **다중 워커 WAL 초기화 경합 (물리 규약 #5)**: 이미 WAL·테이블이 존재하는데 매 커넥션마다 `PRAGMA journal_mode=WAL`·`CREATE TABLE`을 실행하면 동시 워커에서 실제 `SQLITE_BUSY`가 발생 → 읽기 선확인 + 전 PRAGMA 재시도 루프로 해결.
 3. **macOS XNU `posix_spawn`(`fdcopy`→`fdexec`) 일시 락 유지 (물리 규약 #6)**: 멀티스레드 호스트에서 타 스레드가 `posix_spawn` 중이면 `O_CLOEXEC` 락 FD를 `close()`해도 수 ms간 커널 참조가 남는 현상을 병렬 테스트에서 포착 → `Drop`은 언와인드 안전을 위해 `close()`만 수행하고, 확정된 비스폰 해제 경로에서만 명시적 `guard.unlock_and_close()`(`flock(LOCK_UN)`)를 호출하도록 분리.
 
-### 4막. 실측치를 이론에 역주입 & 다중 요청·상전이 확장 — [`nlc-v03/`](nlc-v03/) *(63개 Lean 정리 · 공리 0)*
+### 4막. 실측치를 이론에 역주입 & 다중 요청·상전이·정확 무리수 하한 확장 — [`nlc-v03/`](nlc-v03/) *(80개 Lean 정리 · 공리 0)*
 3막의 실측치와 운영 환경의 비동기 요구를 다시 0공리 Lean 4로 끌어올렸습니다:
 - **`T4v3` 범용 검증기 ([`T4v3Cert.lean`](nlc-v03/T4v3Cert.lean))**: `v2`의 13자리 분모 폭발을 **$\epsilon$-slack 짧은 분모**로 해결하고, **Lean 내부 $\alpha$-BWC 무한 지평 지배**와 **전역 Bellman/LP Dual 하한 (임의 메모리 타입 `M`에 대한 최적성 갭)**을 증명.
 - **Mac Studio APFS 다중 요청 인증 ([`MultiReqMacOS.lean`](nlc-v03/MultiReqMacOS.lean))**: 실측치 탑재 결과 0비트 Schema C가 전지적 무한 메모리 하한(`26,106 µs`) 대비 **`71 µs`(< 0.28%)** 이내이며, **명목 크래시 0%에서도 0.01% 오염률**에서 Schema B를 무한 지평 엄격 지배.
@@ -90,10 +90,11 @@ flowchart TD
   - **일반 비용 비율 $\gamma = \frac{u - a}{b - a}$ 완전 상전이 정리 ([`Track1GammaPhase.lean`](nlc-v03/Track1GammaPhase.lean), 5개 정리 · 공리 0 · M13 거부)**: 임의의 정수 비용 $a < u < b$에 대해 결정론 vs 확률 제어기의 정확한 상전이 지도를 공리 0으로 증명(비공식 $\gamma = 1/3$ 직관을 패리티 상태의 조건부 적중률 `75%`로 정밀 교정):
     - **결정론 2상태 Moore (전체 144개 표)**: **$\gamma \le 1/4$**이면 144개 전부 범용 폴백 $u$를 못 이김(`det_gamma_le_quarter_univ_optimal`); **$1/4 < \gamma < 3/8$**이면 **하이브리드(전용 1 + 범용 1) 패리티**가 순수 범용과 64개 순수 2전용 하한($(2a+b)/3$)을 **동시에 엄격 지배**(`det_hybrid_beats_universal_and_pure_spec`); $\gamma > 3/8$에서 순수 2전용이 평시 우위.
     - **확률 3층 (`GenJointDist`) 자원 분리**: 2표 혼합 `(D-1)·OverwriteUniv + 1·KeepSpec`은 **모든 $\gamma > 0$**(결정론 144개 전부가 $u$에 막히는 $\gamma \le 1/4$ 포함!)에서 $E < u$로 **결정론 $1/4$ 벽을 돌파**(`rand_shatters_det_quarter_wall`); **$\gamma \ge 1/2$**이면 `elimUniv`가 모든 입력열에서 비용 증가 없이 `.univ`를 완전 퇴출(`rand_gamma_ge_half_univ_eliminated`); **$0 < \gamma < 1/2$**이면 3경로+1비트 혼합이 $E < u$와 **적응적 최악 $W_{\text{adapt}} < (a+b)/2$**를 동시 달성(`rand_gamma_lt_half_all_three_routes_active`).
-  - **전역 비볼록 하한 및 파레토 샌드위치 ([`Track1RandomLowerBound.lean`](nlc-v03/Track1RandomLowerBound.lean) · [`Track1LowerBoundCert.lean`](nlc-v03/Track1LowerBoundCert.lean), 11개 정리 · 공리 0 · M11 거부)**:
-    - 불완전 기억(imperfect recall) 행동전략의 비볼록성(Kuhn 정리 붕괴, `0.024` 쌍대 갭)과 방향 반전 아핀 사상의 비-Sturmian 주기(`0011`)를 정면 돌파하는 **고정소수점 아핀 산술(`SAa`) + 20-체크 라그랑주 쌍대 + 6-사이클 누적 귀납 검증기**를 Lean 4 0공리로 구축.
-    - 1,277개 리프(58개 독립 `rfl` 청크) 인증서로 **63-심플렉스 $\Delta^{63}$ 전체의 모든 유효 3층 제어기**에 대해 **`tier3_obliv_lower_bound` ($W_{\text{obliv}} \ge 12/5 = 2.40$, $\Sigma_6 = \{0^*, 1^*, (01)^*, (001)^*, (011)^*, (0011)^*\}$)** 및 **`tier3_pareto_sandwich` ($12/5 = 2.40 \le W_{\text{obliv}}^* \le 557/225 \approx 2.4756$)**를 공리 0으로 봉인.
-    - *(Lean 밖 정밀 진단 & 남은 과제)*: 정밀 진단 결과 기본 영역 내 극소점은 $p^* = (0, \frac{3-\sqrt{3}}{2}, 1 - \frac{1}{\sqrt{3}}, \frac{3-\sqrt{3}}{2})$이며, 1차원 계곡 곡률($\Delta V \approx 2.5 r^2$)이 1차 아핀 산술 래핑 오차($\approx 15 r^2$)보다 얕아 1차 AA 엔진은 `2.45`(~4,440리프)·`2.455`(~5,895리프) 및 $\mathcal{F} \setminus B_{0.10}(p^*)$ 외부(9,064리프)까지 닫고 `2.460` 부근에서 곡률 벽에 도달함. 정확한 무리수 극값 $2\sqrt{3}-1$의 Lean 내부 마감에는 2차 테일러 모델(Taylor AA) 또는 $B_{0.10}(p^*)$ 국소 SOS/2차 증명 결합이 필요.
+  - **전역 비볼록 정확 무리수 하한 $2\sqrt{3} - 1$ 완전 마감 ([`Track1RandomLowerBound.lean`](nlc-v03/Track1RandomLowerBound.lean) · [`Track1LowerBoundCert.lean`](nlc-v03/Track1LowerBoundCert.lean) · [`Track1ExactLowerBound.lean`](nlc-v03/Track1ExactLowerBound.lean) · [`Track1ExactCert.lean`](nlc-v03/Track1ExactCert.lean) + `Track1ExactCert1..5.lean`, 총 28개 정리 · 공리 0 · `M11`/`M14`/`M15` 거부)**:
+    - 불완전 기억(imperfect recall) 행동전략의 비볼록성(Kuhn 정리 붕괴, `0.024` 쌍대 갭)과 방향 반전 아핀 사상의 비-Sturmian 주기(`0011`)를 돌파해, 1차 아핀 산술(`SAa`) 기준선($12/5 = 2.40$, 1,277리프)에서 나아가 **정확 무리수 전역 하한 $2\sqrt{3}-1 \approx 2.4641016\ldots$을 `Real`/`Mathlib` 없이 순수 `Nat` 등식 `12·den² ≤ (cost + den)²`으로 Lean 4 0공리 완전 증명**:
+      - **국소 $\mathbb{Z}[\sqrt{3}]$ 정확 대수 (`local_box_exact_sound`)**: 극소점 $p^* = (0, \frac{3-\sqrt{3}}{2}, 1-\frac{1}{\sqrt{3}}, \frac{3-\sqrt{3}}{2})$ 근방 $B_{\mathrm{loc}}(1/128)$ 위에서 $\mathbb{Z}[\sqrt{3}]$ 평행이동 좌표와 9개 커널 `rfl` 다항식 양수성 증명서(`polyPosOnBox_sound`) + 정확한 0-편향 사이클 조합 $F_A..F_D$로 잔여 곡률을 해석적으로 완전 마감.
+      - **외부 2차 Taylor Model (`Tm2`, 4×4 헤시안 + `loSep`) + 1차 AA 하이브리드 B&B (`verifyLeafTm2_sound`, `verifyExactTree_sound`)**: 외부 $\mathcal{F} \setminus B_{\mathrm{loc}}(1/128)$을 엄격히 $2\sqrt{3}-1$ 위인 유리수 `3027889 / 1228800 ≈ 2.4641024`(`M14`: 1 ULP 아래 `3027888` 변조 거부)에서 **외부 1,603리프(AA 702 + Lf01 1 + 2차 TM2 900) + 국소 $\mathbb{Z}[\sqrt{3}]$ 3리프 + 대칭 가지치기 333리프**(5개 병렬 파트 + 메인, 총 326개 `rfl` 청크, 225 KB)로 닫음(`M15`: TM2 부호 플래그 변조 거부).
+      - **최종 봉인**: **`tier3_exact_2sqrt3_minus_1_lower_bound`** ($\forall d \in \Delta^{63},\; W_{\text{obliv}}(d) \ge 2\sqrt{3}-1$ on $\Sigma_6$) 및 **`tier3_exact_pareto_sandwich`** (**$2\sqrt{3}-1 \approx 2.46410 \le W_{\text{obliv}}^* \le 557/225 \approx 2.47556$**, 하한 갭 `0.0000` 완전 소멸).
 
 ### 5막. 실제 운영 시스템 감사로 가치 입증 (익명화 사례)
 이론과 참조 구현에서 도출한 6대 물리 규약과 $\mathcal{G}_{\text{mailbox}}$ 공리를 실제 운영 중인 로컬 Rust 데몬과 파일 기반 비동기 워커에 대조하자, **테스트를 통과하던 실운영 코드에서 Critical/High 결함 12건**이 즉시 적발됐습니다:
@@ -108,11 +109,11 @@ flowchart TD
 
 | 디렉토리 / 파일 | 역할 | 핵심 검증 결과 |
 | :--- | :--- | :--- |
-| [`REPORT.md`](REPORT.md) | 무맥락 외부 리뷰어용 종합 기술 리포트 (v1.6 Public) | 기호 정의 · 증명 경계 · 자가 식별 Attack Surface 완비 |
+| [`REPORT.md`](REPORT.md) | 무맥락 외부 리뷰어용 종합 기술 리포트 (v1.7 Public) | 기호 정의 · 증명 경계 · 자가 식별 Attack Surface 완비 |
 | [`RollingMemory_v2/`](RollingMemory_v2/) | Layer 0 원형 이론 (`RollingMemory`, `T4.certify`, `NL2Contract v0.1`) | Lean 4.16.0 & 4.33.1 **386/386 공리 0** |
 | [`nlc-v02/`](nlc-v02/) | Layer 1 macOS 계약 연역 (`U4`, Lock-Before-Read, Split-Brain 금지, 전칭 복구) | Lean 4.16.0 & 4.33.1 **18/18 공리 0**, 오류 주입 6/6 |
 | [`ref-impl/`](ref-impl/) | Layer 2 Rust 참조 구현 (`nlc-core` + `nlc-macos-ref`) & APFS 벤치마크 | `clippy -D warnings` 0, **Kani 6/6 (21/21 cover)**, 12종 결함 주입 15/15 PASS |
-| [`nlc-v03/`](nlc-v03/) | Layer 3 다중 요청·닫힌 루프·확률 파레토·$\gamma$ 상전이 이론 (11개 Lean 모듈: `T4v3`, APFS·쿼터 플랜트, `U3` 실전 원장, `link()` 묘비, `SpecBisim`, `Track3ClosedLoop`, `Track1RandomPareto`, `Track1RandomLowerBound`, `Track1LowerBoundCert`, `Track1GammaPhase`) | Lean 4.16.0 & 4.33.1 **63/63 공리 0**, 의미론적 오류 주입 13/13 |
+| [`nlc-v03/`](nlc-v03/) | Layer 3 다중 요청·닫힌 루프·확률 정확 하한($2\sqrt{3}-1$)·$\gamma$ 상전이 이론 (18개 Lean 모듈: `T4v3`, APFS·쿼터 플랜트, `U3` 실전 원장, `link()` 묘비, `SpecBisim`, `Track3ClosedLoop`, `Track1RandomPareto`, `Track1RandomLowerBound`/`Cert`, `Track1GammaPhase`, `Track1ExactLowerBound`/`Cert1..5`/`Cert`) | Lean 4.16.0 & 4.33.1 **80/80 공리 0**, 의미론적 오류 주입 15/15 |
 
 ---
 
@@ -124,7 +125,7 @@ flowchart TD
 # 1. Layer 1 (nlc-v02): Lean 4.16.0 & 4.33.1, 18/18 0공리, 6/6 오류 주입 거부
 ./nlc-v02/verify.sh
 
-# 2. Layer 3 (nlc-v03): Lean 4.16.0 & 4.33.1, 63/63 0공리, SpecBisim 교차 검증, 13/13 의미론적 오류 주입 거부
+# 2. Layer 3 (nlc-v03): Lean 4.16.0 & 4.33.1, 80/80 0공리, SpecBisim 교차 검증, 15/15 의미론적 오류 주입 거부
 ./nlc-v03/verify.sh
 
 # 3. Layer 2 (ref-impl): 포맷 · 엄격 린트 · 12종 macOS 결함 주입 테스트 · Kani Tier 3 (6/6 · 21/21 cover)

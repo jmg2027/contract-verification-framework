@@ -34,40 +34,40 @@ open Track1RandomPareto
 
 /-! ## Section 1: Constructive Zero-Axiom `Nat` & Signed Integer (`Z := Nat × Nat`) Engine -/
 
-private theorem dist2 (a b t : Nat) : (a + b) * t = a * t + b * t := by
+theorem dist2 (a b t : Nat) : (a + b) * t = a * t + b * t := by
   rw [Nat.mul_comm _ t, Nat.mul_add, Nat.mul_comm t a, Nat.mul_comm t b]
 
-private theorem assoc2 (a b t : Nat) : a * b * t = a * (b * t) := by
+theorem assoc2 (a b t : Nat) : a * b * t = a * (b * t) := by
   induction t with
   | zero => rfl
   | succ t ih => rw [Nat.mul_succ, Nat.mul_succ, ih, Nat.mul_add]
 
-private theorem le_of_add_le_add_r {a b c : Nat} (h : a + c ≤ b + c) : a ≤ b := by
+theorem le_of_add_le_add_r {a b c : Nat} (h : a + c ≤ b + c) : a ≤ b := by
   induction c with
   | zero => rw [Nat.add_zero, Nat.add_zero] at h; exact h
   | succ c ih =>
     rw [Nat.add_succ, Nat.add_succ] at h
     exact ih (Nat.le_of_succ_le_succ h)
 
-private theorem le_of_add_le_add_l {a b c : Nat} (h : c + a ≤ c + b) : a ≤ b := by
+theorem le_of_add_le_add_l {a b c : Nat} (h : c + a ≤ c + b) : a ≤ b := by
   rw [Nat.add_comm c a, Nat.add_comm c b] at h
   exact le_of_add_le_add_r h
 
-private theorem eq_of_add_eq_add_r {a b c : Nat} (h : a + c = b + c) : a = b :=
+theorem eq_of_add_eq_add_r {a b c : Nat} (h : a + c = b + c) : a = b :=
   Nat.le_antisymm
     (le_of_add_le_add_r (by rw [h]; exact Nat.le_refl _))
     (le_of_add_le_add_r (by rw [h]; exact Nat.le_refl _))
 
-private theorem lt_of_add_lt_add_r {a b c : Nat} (h : a + c < b + c) : a < b := by
+theorem lt_of_add_lt_add_r {a b c : Nat} (h : a + c < b + c) : a < b := by
   have h1 : (a + 1) + c ≤ b + c := by rw [Nat.add_assoc, Nat.add_comm 1 c, ← Nat.add_assoc]; exact h
   exact le_of_add_le_add_r h1
 
-private theorem mul_pos2 {a b : Nat} (ha : 0 < a) (hb : 0 < b) : 0 < a * b := by
+theorem mul_pos2 {a b : Nat} (ha : 0 < a) (hb : 0 < b) : 0 < a * b := by
   cases a with
   | zero => exact False.elim (Nat.not_lt_zero 0 ha)
   | succ a' => rw [Nat.succ_mul]; exact Nat.lt_of_lt_of_le hb (Nat.le_add_left b (a' * b))
 
-private theorem le_of_mul_le_mul_l {k a b : Nat} (hk : 0 < k) (h : k * a ≤ k * b) : a ≤ b := by
+theorem le_of_mul_le_mul_l {k a b : Nat} (hk : 0 < k) (h : k * a ≤ k * b) : a ≤ b := by
   cases Nat.le_total a b with
   | inl hle => exact hle
   | inr hge =>
@@ -80,11 +80,11 @@ private theorem le_of_mul_le_mul_l {k a b : Nat} (hk : 0 < k) (h : k * a ≤ k *
       have h2 : k ≤ 0 := le_of_add_le_add_l h1
       exact False.elim (Nat.lt_irrefl 0 (Nat.lt_of_lt_of_le hk h2))
 
-private theorem le_of_mul_le_mul_r {k a b : Nat} (hk : 0 < k) (h : a * k ≤ b * k) : a ≤ b := by
+theorem le_of_mul_le_mul_r {k a b : Nat} (hk : 0 < k) (h : a * k ≤ b * k) : a ≤ b := by
   rw [Nat.mul_comm a k, Nat.mul_comm b k] at h
   exact le_of_mul_le_mul_l hk h
 
-private theorem sub_add_eq {a b : Nat} (h : b ≤ a) : (a - b) + b = a := by
+theorem sub_add_eq {a b : Nat} (h : b ≤ a) : (a - b) + b = a := by
   induction b generalizing a with
   | zero => rw [Nat.sub_zero, Nat.add_zero]
   | succ b ih =>
@@ -94,7 +94,7 @@ private theorem sub_add_eq {a b : Nat} (h : b ≤ a) : (a - b) + b = a := by
       rw [Nat.succ_sub_succ_eq_sub, Nat.add_succ]
       exact congrArg Nat.succ (ih (Nat.le_of_succ_le_succ h))
 
-private theorem sub_eq_zero_of_le {a b : Nat} (h : a ≤ b) : a - b = 0 := by
+theorem sub_eq_zero_of_le {a b : Nat} (h : a ≤ b) : a - b = 0 := by
   induction a generalizing b with
   | zero => rw [Nat.zero_sub]
   | succ a ih =>
@@ -102,20 +102,20 @@ private theorem sub_eq_zero_of_le {a b : Nat} (h : a ≤ b) : a - b = 0 := by
     | zero => exact False.elim (Nat.not_lt_zero a h)
     | succ b => rw [Nat.succ_sub_succ_eq_sub]; exact ih (Nat.le_of_succ_le_succ h)
 
-private theorem len_append2 {α : Type} : ∀ (a b : List α), (a ++ b).length = a.length + b.length
+theorem len_append2 {α : Type} : ∀ (a b : List α), (a ++ b).length = a.length + b.length
   | [], b => by dsimp; rw [Nat.zero_add]
   | _ :: xs, b => by dsimp; rw [len_append2 xs b, Nat.add_assoc, Nat.add_comm b.length 1, ← Nat.add_assoc]
 
-private theorem len_map2 {α β : Type} (f : α → β) : ∀ (a : List α), (a.map f).length = a.length
+theorem len_map2 {α β : Type} (f : α → β) : ∀ (a : List α), (a.map f).length = a.length
   | [] => rfl
   | _ :: xs => congrArg Nat.succ (len_map2 f xs)
 
-private theorem pow_add2 (a m n : Nat) : a ^ (m + n) = a ^ m * a ^ n := by
+theorem pow_add2 (a m n : Nat) : a ^ (m + n) = a ^ m * a ^ n := by
   induction n with
   | zero => rw [Nat.add_zero, Nat.pow_zero, Nat.mul_one]
   | succ n ih => rw [Nat.add_succ, Nat.pow_succ, Nat.pow_succ, ih, assoc2]
 
-private theorem pow_pos2 {a : Nat} (ha : 0 < a) (n : Nat) : 0 < a ^ n := by
+theorem pow_pos2 {a : Nat} (ha : 0 < a) (n : Nat) : 0 < a ^ n := by
   induction n with
   | zero => exact Nat.zero_lt_one
   | succ n ih => rw [Nat.pow_succ]; exact mul_pos2 ih ha
@@ -135,9 +135,9 @@ def zMul (x y : Z) : Z := (x.1 * y.1 + x.2 * y.2, x.1 * y.2 + x.2 * y.1)
 /-- Sign-free absolute-value bound `|x| ≤ b`, defined purely as `-b ≤ x ∧ x ≤ b`. -/
 def zAbsLe (x b : Z) : Prop := zLe (zNeg b) x ∧ zLe x b
 
-private theorem zEq_refl (x : Z) : zEq x x := rfl
-private theorem zEq_symm {x y : Z} (h : zEq x y) : zEq y x := h.symm
-private theorem zEq_trans {x y z : Z} (h1 : zEq x y) (h2 : zEq y z) : zEq x z := by
+theorem zEq_refl (x : Z) : zEq x x := rfl
+theorem zEq_symm {x y : Z} (h : zEq x y) : zEq y x := h.symm
+theorem zEq_trans {x y z : Z} (h1 : zEq x y) (h2 : zEq y z) : zEq x z := by
   apply eq_of_add_eq_add_r (c := y.1 + y.2)
   have h1' : x.1 + y.2 + (y.1 + z.2) = y.1 + x.2 + (y.1 + z.2) := congrArg (· + (y.1 + z.2)) h1
   have h2' : (y.1 + z.2) + (x.2 + y.1) = (z.1 + y.2) + (x.2 + y.1) := congrArg (· + (x.2 + y.1)) h2
@@ -152,9 +152,9 @@ private theorem zEq_trans {x y z : Z} (h1 : zEq x y) (h2 : zEq y z) : zEq x z :=
           rw [Nat.add_assoc z.1 y.2, Nat.add_comm y.2 (x.2 + y.1), Nat.add_assoc x.2 y.1 y.2,
               ← Nat.add_assoc z.1 x.2]
 
-private theorem zLe_refl (x : Z) : zLe x x := Nat.le_refl _
-private theorem zLe_of_zEq {x y : Z} (h : zEq x y) : zLe x y := by rw [zLe, h]; exact Nat.le_refl _
-private theorem zLe_trans {x y z : Z} (h1 : zLe x y) (h2 : zLe y z) : zLe x z := by
+theorem zLe_refl (x : Z) : zLe x x := Nat.le_refl _
+theorem zLe_of_zEq {x y : Z} (h : zEq x y) : zLe x y := by rw [zLe, h]; exact Nat.le_refl _
+theorem zLe_trans {x y z : Z} (h1 : zLe x y) (h2 : zLe y z) : zLe x z := by
   apply le_of_add_le_add_r (c := y.1 + y.2)
   have h12 : (x.1 + y.2) + (y.1 + z.2) ≤ (y.1 + x.2) + (z.1 + y.2) := Nat.add_le_add h1 h2
   have hl : x.1 + z.2 + (y.1 + y.2) = (x.1 + y.2) + (y.1 + z.2) := by
@@ -166,12 +166,12 @@ private theorem zLe_trans {x y z : Z} (h1 : zLe x y) (h2 : zLe y z) : zLe x z :=
         ← Nat.add_assoc z.1 x.2]
   rw [hl, ← hr]; exact h12
 
-private theorem zLe_of_zLt {x y : Z} (h : zLt x y) : zLe x y := Nat.le_of_lt h
+theorem zLe_of_zLt {x y : Z} (h : zLt x y) : zLe x y := Nat.le_of_lt h
 
-private theorem zLe_congr {x x' y y' : Z} (hx : zEq x x') (hy : zEq y y') (h : zLe x y) : zLe x' y' :=
+theorem zLe_congr {x x' y y' : Z} (hx : zEq x x') (hy : zEq y y') (h : zLe x y) : zLe x' y' :=
   zLe_trans (zLe_of_zEq (zEq_symm hx)) (zLe_trans h (zLe_of_zEq hy))
 
-private theorem zLt_congr {x x' y y' : Z} (hx : zEq x x') (hy : zEq y y') (h : zLt x y) : zLt x' y' := by
+theorem zLt_congr {x x' y y' : Z} (hx : zEq x x') (hy : zEq y y') (h : zLt x y) : zLt x' y' := by
   have h1 : zLe (zAdd x (1, 0)) y := by
     dsimp [zLe, zAdd]; rw [Nat.add_zero, Nat.add_assoc, Nat.add_comm 1 y.2, ← Nat.add_assoc]; exact h
   have hx1 : zEq (zAdd x (1, 0)) (zAdd x' (1, 0)) := by
@@ -182,78 +182,78 @@ private theorem zLt_congr {x x' y y' : Z} (hx : zEq x x') (hy : zEq y y') (h : z
   rw [Nat.add_zero, Nat.add_assoc, Nat.add_comm 1 y'.2, ← Nat.add_assoc] at h2
   exact h2
 
-private theorem zAdd_comm (x y : Z) : zEq (zAdd x y) (zAdd y x) := by
+theorem zAdd_comm (x y : Z) : zEq (zAdd x y) (zAdd y x) := by
   dsimp [zEq, zAdd]; rw [Nat.add_comm x.1 y.1, Nat.add_comm x.2 y.2]
 
-private theorem zAdd_assoc (x y z : Z) : zEq (zAdd (zAdd x y) z) (zAdd x (zAdd y z)) := by
+theorem zAdd_assoc (x y z : Z) : zEq (zAdd (zAdd x y) z) (zAdd x (zAdd y z)) := by
   dsimp [zEq, zAdd]; rw [Nat.add_assoc x.1 y.1 z.1, Nat.add_assoc x.2 y.2 z.2]
 
-private theorem zAdd_zero_r (x : Z) : zEq (zAdd x (0, 0)) x := rfl
+theorem zAdd_zero_r (x : Z) : zEq (zAdd x (0, 0)) x := rfl
 
-private theorem zAdd_zero_l (x : Z) : zEq (zAdd (0, 0) x) x := by
+theorem zAdd_zero_l (x : Z) : zEq (zAdd (0, 0) x) x := by
   dsimp [zEq, zAdd]; rw [Nat.zero_add, Nat.zero_add]
 
-private theorem zAdd_congr {x x' y y' : Z} (hx : zEq x x') (hy : zEq y y') :
+theorem zAdd_congr {x x' y y' : Z} (hx : zEq x x') (hy : zEq y y') :
     zEq (zAdd x y) (zAdd x' y') := by
   dsimp [zEq, zAdd]
   rw [Nat.add_add_add_comm x.1 y.1 x'.2 y'.2, hx, hy, Nat.add_add_add_comm x'.1 x.2 y'.1 y.2]
 
-private theorem zNeg_congr {x x' : Z} (hx : zEq x x') : zEq (zNeg x) (zNeg x') := by
+theorem zNeg_congr {x x' : Z} (hx : zEq x x') : zEq (zNeg x) (zNeg x') := by
   dsimp [zEq, zNeg]; rw [Nat.add_comm x.2 x'.1, Nat.add_comm x'.2 x.1]; exact hx.symm
 
-private theorem zSub_congr {x x' y y' : Z} (hx : zEq x x') (hy : zEq y y') :
+theorem zSub_congr {x x' y y' : Z} (hx : zEq x x') (hy : zEq y y') :
     zEq (zSub x y) (zSub x' y') := zAdd_congr hx (zNeg_congr hy)
 
-private theorem zSub_self (x : Z) : zEq (zSub x x) (0, 0) := by
+theorem zSub_self (x : Z) : zEq (zSub x x) (0, 0) := by
   dsimp [zEq, zSub]; rw [Nat.zero_add, Nat.add_comm]
 
-private theorem zNeg_neg (x : Z) : zEq (zNeg (zNeg x)) x := rfl
+theorem zNeg_neg (x : Z) : zEq (zNeg (zNeg x)) x := rfl
 
-private theorem zLe_neg {x y : Z} (h : zLe x y) : zLe (zNeg y) (zNeg x) := by
+theorem zLe_neg {x y : Z} (h : zLe x y) : zLe (zNeg y) (zNeg x) := by
   dsimp [zLe, zNeg]; rw [Nat.add_comm y.2 x.1, Nat.add_comm x.2 y.1]; exact h
 
-private theorem zLe_add {x1 x2 y1 y2 : Z} (hx : zLe x1 x2) (hy : zLe y1 y2) :
+theorem zLe_add {x1 x2 y1 y2 : Z} (hx : zLe x1 x2) (hy : zLe y1 y2) :
     zLe (zAdd x1 y1) (zAdd x2 y2) := by
   dsimp [zLe, zAdd]
   rw [Nat.add_add_add_comm x1.1 y1.1 x2.2 y2.2, Nat.add_add_add_comm x2.1 y2.1 x1.2 y1.2]
   exact Nat.add_le_add hx hy
 
-private theorem zLe_add_cancel_r {x y c : Z} (h : zLe (zAdd x c) (zAdd y c)) : zLe x y := by
+theorem zLe_add_cancel_r {x y c : Z} (h : zLe (zAdd x c) (zAdd y c)) : zLe x y := by
   dsimp [zLe, zAdd] at h
   rw [Nat.add_add_add_comm x.1 c.1 y.2 c.2, Nat.add_add_add_comm y.1 c.1 x.2 c.2] at h
   exact le_of_add_le_add_r h
 
-private theorem zLe_iff_sub_nonneg {x y : Z} (h : zLe (0, 0) (zSub y x)) : zLe x y := by
+theorem zLe_iff_sub_nonneg {x y : Z} (h : zLe (0, 0) (zSub y x)) : zLe x y := by
   dsimp [zLe, zSub] at h; rw [Nat.zero_add, Nat.add_comm y.2 x.1] at h; exact h
 
-private theorem zSub_nonneg_of_le {x y : Z} (h : zLe x y) : zLe (0, 0) (zSub y x) := by
+theorem zSub_nonneg_of_le {x y : Z} (h : zLe x y) : zLe (0, 0) (zSub y x) := by
   dsimp [zLe, zSub]; rw [Nat.zero_add, Nat.add_comm y.2 x.1]; exact h
 
-private theorem zMul_comm (x y : Z) : zEq (zMul x y) (zMul y x) := by
+theorem zMul_comm (x y : Z) : zEq (zMul x y) (zMul y x) := by
   dsimp [zEq, zMul]
   rw [Nat.mul_comm x.1 y.1, Nat.mul_comm x.2 y.2, Nat.mul_comm x.1 y.2, Nat.mul_comm x.2 y.1,
       Nat.add_comm (y.2 * x.1) (y.1 * x.2)]
 
-private theorem zMul_add (x y z : Z) : zEq (zMul x (zAdd y z)) (zAdd (zMul x y) (zMul x z)) := by
+theorem zMul_add (x y z : Z) : zEq (zMul x (zAdd y z)) (zAdd (zMul x y) (zMul x z)) := by
   dsimp [zEq, zMul, zAdd]
   rw [Nat.mul_add, Nat.mul_add, Nat.mul_add, Nat.mul_add,
       Nat.add_add_add_comm (x.1 * y.1) (x.1 * z.1) (x.2 * y.2) (x.2 * z.2),
       Nat.add_add_add_comm (x.1 * y.2) (x.1 * z.2) (x.2 * y.1) (x.2 * z.1)]
 
-private theorem zAdd_mul (x y z : Z) : zEq (zMul (zAdd x y) z) (zAdd (zMul x z) (zMul y z)) := by
+theorem zAdd_mul (x y z : Z) : zEq (zMul (zAdd x y) z) (zAdd (zMul x z) (zMul y z)) := by
   dsimp [zEq, zMul, zAdd]
   rw [dist2, dist2, dist2, dist2,
       Nat.add_add_add_comm (x.1 * z.1) (y.1 * z.1) (x.2 * z.2) (y.2 * z.2),
       Nat.add_add_add_comm (x.1 * z.2) (y.1 * z.2) (x.2 * z.1) (y.2 * z.1)]
 
-private theorem zMul_neg_r (x y : Z) : zEq (zMul x (zNeg y)) (zNeg (zMul x y)) := by
+theorem zMul_neg_r (x y : Z) : zEq (zMul x (zNeg y)) (zNeg (zMul x y)) := by
   dsimp [zEq, zMul, zNeg]
 
-private theorem zMul_neg_l (x y : Z) : zEq (zMul (zNeg x) y) (zNeg (zMul x y)) := by
+theorem zMul_neg_l (x y : Z) : zEq (zMul (zNeg x) y) (zNeg (zMul x y)) := by
   dsimp [zEq, zMul, zNeg]
   rw [Nat.add_comm (x.2 * y.1), Nat.add_comm (x.2 * y.2)]
 
-private theorem zMul_assoc (x y z : Z) : zEq (zMul (zMul x y) z) (zMul x (zMul y z)) := by
+theorem zMul_assoc (x y z : Z) : zEq (zMul (zMul x y) z) (zMul x (zMul y z)) := by
   dsimp [zEq, zMul]
   rw [dist2, dist2, dist2, dist2, Nat.mul_add, Nat.mul_add, Nat.mul_add, Nat.mul_add,
       assoc2, assoc2, assoc2, assoc2, assoc2, assoc2, assoc2, assoc2]
@@ -268,7 +268,7 @@ private theorem zMul_assoc (x y z : Z) : zEq (zMul (zMul x y) z) (zMul x (zMul y
         Nat.add_comm (x.2 * (y.2 * z.2)) (x.2 * (y.1 * z.1))]
   rw [hL, hR]
 
-private theorem zMul_congr_r {x y y' : Z} (hy : zEq y y') : zEq (zMul x y) (zMul x y') := by
+theorem zMul_congr_r {x y y' : Z} (hy : zEq y y') : zEq (zMul x y) (zMul x y') := by
   dsimp [zEq, zMul]
   have h1 : x.1 * (y.1 + y'.2) = x.1 * (y'.1 + y.2) := congrArg (x.1 * ·) hy
   have h2 : x.2 * (y'.1 + y.2) = x.2 * (y.1 + y'.2) := congrArg (x.2 * ·) hy.symm
@@ -286,12 +286,12 @@ private theorem zMul_congr_r {x y y' : Z} (hy : zEq y y') : zEq (zMul x y) (zMul
         Nat.add_comm (x.2 * y'.2) (x.2 * y.1)]
   rw [hl, hr]; exact h12
 
-private theorem zMul_congr {x x' y y' : Z} (hx : zEq x x') (hy : zEq y y') :
+theorem zMul_congr {x x' y y' : Z} (hx : zEq x x') (hy : zEq y y') :
     zEq (zMul x y) (zMul x' y') :=
   zEq_trans (zMul_congr_r hy)
     (zEq_trans (zMul_comm x y') (zEq_trans (zMul_congr_r hx) (zMul_comm y' x')))
 
-private theorem zMul_le_mul_nonneg {k x y : Z} (hk : zLe (0, 0) k) (hxy : zLe x y) :
+theorem zMul_le_mul_nonneg {k x y : Z} (hk : zLe (0, 0) k) (hxy : zLe x y) :
     zLe (zMul k x) (zMul k y) := by
   dsimp [zLe] at hk hxy
   rw [Nat.zero_add] at hk
@@ -322,14 +322,14 @@ private theorem zMul_le_mul_nonneg {k x y : Z} (hk : zLe (0, 0) k) (hxy : zLe x 
         Nat.add_comm (k.2 * y.2) (k.2 * x.1)]
   rw [expand_l, expand_r]; exact h2
 
-private theorem zMul_nonneg {x y : Z} (hx : zLe (0, 0) x) (hy : zLe (0, 0) y) :
+theorem zMul_nonneg {x y : Z} (hx : zLe (0, 0) x) (hy : zLe (0, 0) y) :
     zLe (0, 0) (zMul x y) := by
   have h := zMul_le_mul_nonneg hx hy
   have h0 : zEq (zMul x (0, 0)) (0, 0) := by
     dsimp [zEq, zMul]
   exact zLe_congr h0 (zEq_refl _) h
 
-private theorem zLe_of_mul_pos {k x y : Z} (hk : zLt (0, 0) k) (h : zLe (zMul k x) (zMul k y)) :
+theorem zLe_of_mul_pos {k x y : Z} (hk : zLt (0, 0) k) (h : zLe (zMul k x) (zMul k y)) :
     zLe x y := by
   dsimp [zLt] at hk; rw [Nat.zero_add] at hk
   have hk_sub := sub_add_eq (Nat.le_of_lt hk)
@@ -361,32 +361,32 @@ private theorem zLe_of_mul_pos {k x y : Z} (hk : zLt (0, 0) k) (h : zLe (zMul k 
   rw [expand_l, expand_r] at h
   exact le_of_mul_le_mul_l hpos (le_of_add_le_add_r h)
 
-private theorem zAbsLe_congr {x x' b b' : Z} (hx : zEq x x') (hb : zEq b b') (h : zAbsLe x b) :
+theorem zAbsLe_congr {x x' b b' : Z} (hx : zEq x x') (hb : zEq b b') (h : zAbsLe x b) :
     zAbsLe x' b' :=
   ⟨zLe_congr (zNeg_congr hb) hx h.1, zLe_congr hx hb h.2⟩
 
-private theorem zAbsLe_trans {x b1 b2 : Z} (h : zAbsLe x b1) (hle : zLe b1 b2) : zAbsLe x b2 :=
+theorem zAbsLe_trans {x b1 b2 : Z} (h : zAbsLe x b1) (hle : zLe b1 b2) : zAbsLe x b2 :=
   ⟨zLe_trans (zLe_neg hle) h.1, zLe_trans h.2 hle⟩
 
-private theorem zAbsLe_nonneg {x b : Z} (h : zAbsLe x b) : zLe (0, 0) b := by
+theorem zAbsLe_nonneg {x b : Z} (h : zAbsLe x b) : zLe (0, 0) b := by
   have h1 := zLe_trans h.1 h.2
   dsimp [zLe, zNeg] at h1
   have h2 : 2 * b.2 ≤ 2 * b.1 := by rw [Nat.two_mul, Nat.two_mul]; exact h1
   dsimp [zLe]; rw [Nat.zero_add]
   exact le_of_mul_le_mul_l (by decide) h2
 
-private theorem zAbsLe_neg {x b : Z} (h : zAbsLe x b) : zAbsLe (zNeg x) b :=
+theorem zAbsLe_neg {x b : Z} (h : zAbsLe x b) : zAbsLe (zNeg x) b :=
   ⟨zLe_neg h.2, zLe_congr (zEq_refl _) (zNeg_neg b) (zLe_neg h.1)⟩
 
-private theorem zAbsLe_add {x y bx by_ : Z} (hx : zAbsLe x bx) (hy : zAbsLe y by_) :
+theorem zAbsLe_add {x y bx by_ : Z} (hx : zAbsLe x bx) (hy : zAbsLe y by_) :
     zAbsLe (zAdd x y) (zAdd bx by_) :=
   ⟨zLe_add hx.1 hy.1, zLe_add hx.2 hy.2⟩
 
-private theorem zAbsLe_sub {x y bx by_ : Z} (hx : zAbsLe x bx) (hy : zAbsLe y by_) :
+theorem zAbsLe_sub {x y bx by_ : Z} (hx : zAbsLe x bx) (hy : zAbsLe y by_) :
     zAbsLe (zSub x y) (zAdd bx by_) :=
   zAbsLe_add hx (zAbsLe_neg hy)
 
-private theorem zAbsLe_mul {x y bx by_ : Z} (hx : zAbsLe x bx) (hy : zAbsLe y by_) :
+theorem zAbsLe_mul {x y bx by_ : Z} (hx : zAbsLe x bx) (hy : zAbsLe y by_) :
     zAbsLe (zMul x y) (zMul bx by_) := by
   have h1 := zMul_nonneg (zSub_nonneg_of_le hx.2) (zSub_nonneg_of_le hy.2) -- (bx - x)(by - y) >= 0
   have h2 := zMul_nonneg (zSub_nonneg_of_le hx.1) (zSub_nonneg_of_le hy.1) -- (x + bx)(y + by) >= 0
@@ -527,18 +527,18 @@ def iabs (x : Int) : Int :=
 def imin (a b : Int) : Int := if iLe a b then a else b
 def imax0 (x : Int) : Int := match x with | Int.ofNat n => Int.ofNat n | Int.negSucc _ => 0
 
-private theorem nat_le_of_ble : ∀ m n : Nat, Nat.ble m n = true → m ≤ n
+theorem nat_le_of_ble : ∀ m n : Nat, Nat.ble m n = true → m ≤ n
   | 0, _, _ => Nat.zero_le _
   | _ + 1, 0, h => Bool.noConfusion h
   | m + 1, n + 1, h => Nat.succ_le_succ (nat_le_of_ble m n h)
 
-private theorem nat_lt_of_ble_false : ∀ m n : Nat, Nat.ble m n = false → n < m
+theorem nat_lt_of_ble_false : ∀ m n : Nat, Nat.ble m n = false → n < m
   | 0, 0, h => Bool.noConfusion h
   | 0, _ + 1, h => Bool.noConfusion h
   | _ + 1, 0, _ => Nat.zero_lt_succ _
   | m + 1, n + 1, h => Nat.succ_lt_succ (nat_lt_of_ble_false m n h)
 
-private theorem zLe_of_iLe (a b : Int) (h : iLe a b = true) : zLe (toZ a) (toZ b) := by
+theorem zLe_of_iLe (a b : Int) (h : iLe a b = true) : zLe (toZ a) (toZ b) := by
   cases a with
   | ofNat m =>
     cases b with
@@ -551,7 +551,7 @@ private theorem zLe_of_iLe (a b : Int) (h : iLe a b = true) : zLe (toZ a) (toZ b
       dsimp [zLe, toZ]; rw [Nat.zero_add, Nat.zero_add]
       exact Nat.succ_le_succ (nat_le_of_ble n m h)
 
-private theorem zLt_of_iLe_false (a b : Int) (h : iLe a b = false) : zLt (toZ b) (toZ a) := by
+theorem zLt_of_iLe_false (a b : Int) (h : iLe a b = false) : zLt (toZ b) (toZ a) := by
   cases a with
   | ofNat m =>
     cases b with
@@ -566,12 +566,12 @@ private theorem zLt_of_iLe_false (a b : Int) (h : iLe a b = false) : zLt (toZ b)
       dsimp [zLt, toZ]; rw [Nat.zero_add, Nat.zero_add]
       exact Nat.succ_lt_succ (nat_lt_of_ble_false n m h)
 
-private theorem toZ_neg (x : Int) : zEq (toZ (-x)) (zNeg (toZ x)) := by
+theorem toZ_neg (x : Int) : zEq (toZ (-x)) (zNeg (toZ x)) := by
   cases x with
   | ofNat n => cases n <;> rfl
   | negSucc n => rfl
 
-private theorem toZ_subNatNat (m n : Nat) : zEq (toZ (Int.subNatNat m n)) (m, n) := by
+theorem toZ_subNatNat (m n : Nat) : zEq (toZ (Int.subNatNat m n)) (m, n) := by
   dsimp [Int.subNatNat]
   cases h : n - m with
   | zero =>
@@ -599,7 +599,7 @@ private theorem toZ_subNatNat (m n : Nat) : zEq (toZ (Int.subNatNat m n)) (m, n)
     have hsub := sub_add_eq (Nat.le_of_lt hlt)
     rw [h] at hsub; exact hsub.symm
 
-private theorem toZ_add (x y : Int) : zEq (toZ (x + y)) (zAdd (toZ x) (toZ y)) := by
+theorem toZ_add (x y : Int) : zEq (toZ (x + y)) (zAdd (toZ x) (toZ y)) := by
   cases x with
   | ofNat m =>
     cases y with
@@ -617,10 +617,10 @@ private theorem toZ_add (x y : Int) : zEq (toZ (x + y)) (zAdd (toZ x) (toZ y)) :
       dsimp [zEq]; rw [Nat.zero_add, Nat.zero_add, Nat.add_assoc m 1 (n + 1),
         Nat.add_comm 1 (n + 1), ← Nat.add_assoc m (n + 1) 1, ← Nat.add_assoc m n 1]
 
-private theorem toZ_sub (x y : Int) : zEq (toZ (x - y)) (zSub (toZ x) (toZ y)) :=
+theorem toZ_sub (x y : Int) : zEq (toZ (x - y)) (zSub (toZ x) (toZ y)) :=
   zEq_trans (toZ_add x (-y)) (zAdd_congr (zEq_refl _) (toZ_neg y))
 
-private theorem toZ_mul (x y : Int) : zEq (toZ (x * y)) (zMul (toZ x) (toZ y)) := by
+theorem toZ_mul (x y : Int) : zEq (toZ (x * y)) (zMul (toZ x) (toZ y)) := by
   cases x with
   | ofNat m =>
     cases y with
@@ -643,7 +643,7 @@ private theorem toZ_mul (x y : Int) : zEq (toZ (x * y)) (zMul (toZ x) (toZ y)) :
       change zEq ((m + 1) * (n + 1), 0) (0 * 0 + (m + 1) * (n + 1), 0 * (n + 1) + (m + 1) * 0)
       dsimp [zEq]; rw [Nat.zero_mul, Nat.zero_add, Nat.add_zero]
 
-private theorem zLt_of_iLt (a b : Int) (h : iLt a b = true) : zLt (toZ a) (toZ b) := by
+theorem zLt_of_iLt (a b : Int) (h : iLt a b = true) : zLt (toZ a) (toZ b) := by
   have hle := zLe_of_iLe (a + 1) b h
   have h1 := zLe_congr (toZ_add a 1) (zEq_refl _) hle
   dsimp [zLe, zAdd] at h1
@@ -651,7 +651,7 @@ private theorem zLt_of_iLt (a b : Int) (h : iLt a b = true) : zLt (toZ a) (toZ b
   rw [Nat.add_assoc (toZ a).1 1 (toZ b).2, Nat.add_comm 1 (toZ b).2, ← Nat.add_assoc] at h1
   exact h1
 
-private theorem zAbsLe_iabs (x : Int) : zAbsLe (toZ x) (toZ (iabs x)) := by
+theorem zAbsLe_iabs (x : Int) : zAbsLe (toZ x) (toZ (iabs x)) := by
   cases x with
   | ofNat n =>
     refine ⟨?_, zLe_refl _⟩
@@ -660,27 +660,27 @@ private theorem zAbsLe_iabs (x : Int) : zAbsLe (toZ x) (toZ (iabs x)) := by
     refine ⟨zLe_refl _, ?_⟩
     dsimp [zLe, toZ, iabs]; exact Nat.zero_le _
 
-private theorem iabs_nonneg (x : Int) : zLe (0, 0) (toZ (iabs x)) :=
+theorem iabs_nonneg (x : Int) : zLe (0, 0) (toZ (iabs x)) :=
   zAbsLe_nonneg (zAbsLe_iabs x)
 
-private theorem imin_le_l (a b : Int) : zLe (toZ (imin a b)) (toZ a) := by
+theorem imin_le_l (a b : Int) : zLe (toZ (imin a b)) (toZ a) := by
   dsimp [imin]
   cases h : iLe a b with
   | true => exact zLe_refl _
   | false => exact zLe_of_zLt (zLt_of_iLe_false a b h)
 
-private theorem imin_le_r (a b : Int) : zLe (toZ (imin a b)) (toZ b) := by
+theorem imin_le_r (a b : Int) : zLe (toZ (imin a b)) (toZ b) := by
   dsimp [imin]
   cases h : iLe a b with
   | true => exact zLe_of_iLe a b h
   | false => exact zLe_refl _
 
-private theorem imax0_ge_0 (x : Int) : zLe (0, 0) (toZ (imax0 x)) := by
+theorem imax0_ge_0 (x : Int) : zLe (0, 0) (toZ (imax0 x)) := by
   cases x with
   | ofNat n => exact Nat.zero_le _
   | negSucc _ => exact Nat.le_refl _
 
-private theorem imax0_ge_self (x : Int) : zLe (toZ x) (toZ (imax0 x)) := by
+theorem imax0_ge_self (x : Int) : zLe (toZ x) (toZ (imax0 x)) := by
   cases x with
   | ofNat n => exact Nat.le_refl _
   | negSucc n => exact Nat.zero_le _
@@ -704,7 +704,7 @@ def jdZSum (q x : Bool) : List (Nat × PureMooreTable) → Nat
 
 def jdZNum (d : JointDist) (q x : Bool) : Nat := jdZSum q x d.tables
 
-private theorem p0_add_p1_sum (q x : Bool) (ts : List (Nat × PureMooreTable)) :
+theorem p0_add_p1_sum (q x : Bool) (ts : List (Nat × PureMooreTable)) :
     JointDist.p0Sum q x ts + JointDist.p1Sum q x ts = JointDist.weightSum ts := by
   induction ts with
   | nil => rfl
@@ -717,15 +717,15 @@ private theorem p0_add_p1_sum (q x : Bool) (ts : List (Nat × PureMooreTable)) :
       · rw [Nat.zero_add, Nat.add_comm (JointDist.p0Sum q x ts), Nat.add_assoc,
             Nat.add_comm (JointDist.p1Sum q x ts), ih]
 
-private theorem jd_p0_add_p1 (d : JointDist) (hv : jdValid d) (q x : Bool) :
+theorem jd_p0_add_p1 (d : JointDist) (hv : jdValid d) (q x : Bool) :
     d.p0Num q x + d.p1Num q x = d.D := by
   rw [JointDist.p0Num, JointDist.p1Num, p0_add_p1_sum, hv.2]
 
-private theorem jd_p1_le_D (d : JointDist) (hv : jdValid d) (q x : Bool) :
+theorem jd_p1_le_D (d : JointDist) (hv : jdValid d) (q x : Bool) :
     d.p1Num q x ≤ d.D := by
   rw [← jd_p0_add_p1 d hv q x]; exact Nat.le_add_left _ _
 
-private theorem stepCost_false_sum (q x : Bool) (ts : List (Nat × PureMooreTable)) :
+theorem stepCost_false_sum (q x : Bool) (ts : List (Nat × PureMooreTable)) :
     JointDist.costSum q false x ts + 4 * jdZSum q x ts = 5 * JointDist.weightSum ts := by
   induction ts with
   | nil => rfl
@@ -743,7 +743,7 @@ private theorem stepCost_false_sum (q x : Bool) (ts : List (Nat × PureMooreTabl
         dsimp [routeCost, routeIsZero]
         rw [Nat.zero_add, Nat.add_assoc, ih, Nat.mul_comm w 5]
 
-private theorem stepCost_true_sum (q x : Bool) (ts : List (Nat × PureMooreTable)) :
+theorem stepCost_true_sum (q x : Bool) (ts : List (Nat × PureMooreTable)) :
     JointDist.costSum q true x ts = JointDist.weightSum ts + 4 * jdZSum q x ts := by
   induction ts with
   | nil => rfl
@@ -761,11 +761,11 @@ private theorem stepCost_true_sum (q x : Bool) (ts : List (Nat × PureMooreTable
         dsimp [routeCost, routeIsZero]
         rw [Nat.mul_one, Nat.zero_add, Nat.add_assoc, ← ih]
 
-private theorem jd_stepCost_false (d : JointDist) (hv : jdValid d) (q x : Bool) :
+theorem jd_stepCost_false (d : JointDist) (hv : jdValid d) (q x : Bool) :
     d.stepCostNum q false x + 4 * jdZNum d q x = 5 * d.D := by
   rw [JointDist.stepCostNum, jdZNum, stepCost_false_sum, hv.2]
 
-private theorem jd_stepCost_true (d : JointDist) (hv : jdValid d) (q x : Bool) :
+theorem jd_stepCost_true (d : JointDist) (hv : jdValid d) (q x : Bool) :
     d.stepCostNum q true x = d.D + 4 * jdZNum d q x := by
   rw [JointDist.stepCostNum, jdZNum, stepCost_true_sum, hv.2]
 
@@ -775,7 +775,7 @@ def jdNextNum (d : JointDist) (x : Bool) (num bar : Nat) : Nat :=
 def jdNextBar (d : JointDist) (x : Bool) (num bar : Nat) : Nat :=
   d.p0Num false x * bar + d.p0Num true x * num
 
-private theorem jd_next_sum (d : JointDist) (hv : jdValid d) (x : Bool) (num bar : Nat) :
+theorem jd_next_sum (d : JointDist) (hv : jdValid d) (x : Bool) (num bar : Nat) :
     jdNextNum d x num bar + jdNextBar d x num bar = d.D * (num + bar) := by
   dsimp [jdNextNum, jdNextBar]
   rw [Nat.add_add_add_comm, ← dist2, ← dist2,
@@ -793,7 +793,7 @@ def jdCycleWalk (d : JointDist) : Bool → List Bool → Nat → Nat → Nat × 
     let res := jdCycleWalk d x xs n' b'
     (res.1, res.2.1, cHere * d.D ^ xs.length + res.2.2)
 
-private theorem jd_cycleWalk_sum (d : JointDist) (hv : jdValid d) :
+theorem jd_cycleWalk_sum (d : JointDist) (hv : jdValid d) :
     ∀ (xp : Bool) (seq : List Bool) (num bar : Nat),
       (jdCycleWalk d xp seq num bar).1 + (jdCycleWalk d xp seq num bar).2.1 =
       (num + bar) * d.D ^ seq.length
@@ -804,7 +804,7 @@ private theorem jd_cycleWalk_sum (d : JointDist) (hv : jdValid d) :
         jd_next_sum d hv x num bar, Nat.mul_comm d.D (num + bar), assoc2,
         Nat.pow_succ, Nat.mul_comm d.D (d.D ^ xs.length)]
 
-private theorem jd_cycleWalk_scale (d : JointDist) (k : Nat) :
+theorem jd_cycleWalk_scale (d : JointDist) (k : Nat) :
     ∀ (xp : Bool) (seq : List Bool) (num bar : Nat),
       jdCycleWalk d xp seq (k * num) (k * bar) =
       let r := jdCycleWalk d xp seq num bar
@@ -835,7 +835,7 @@ def lastBit : List Bool → Bool
   | [] => false
   | x :: xs => lastBitAux x xs
 
-private theorem jd_cycleWalk_append (d : JointDist) (s1 s2 : List Bool) :
+theorem jd_cycleWalk_append (d : JointDist) (s1 s2 : List Bool) :
     ∀ (xp : Bool) (num bar : Nat),
       let r1 := jdCycleWalk d xp s1 num bar
       let r2 := jdCycleWalk d (lastBitAux xp s1) s2 r1.1 r1.2.1
@@ -872,7 +872,7 @@ def CycleCostGe (d : JointDist) (seq : List Bool) (num bar Tnum Tden : Nat) : Pr
 def HasCycleGe (d : JointDist) (Tnum Tden : Nat) : Prop :=
   ∃ seq, seq ∈ sig6 ∧ ∃ num bar, IsInvCycle d seq num bar ∧ CycleCostGe d seq num bar Tnum Tden
 
-private theorem inv_bar_of_inv (d : JointDist) (hv : jdValid d) (seq : List Bool) (num bar : Nat)
+theorem inv_bar_of_inv (d : JointDist) (hv : jdValid d) (seq : List Bool) (num bar : Nat)
     (hinv : IsInvCycle d seq num bar) :
     (jdCycleWalk d (lastBit seq) seq num bar).2.1 = bar * d.D ^ seq.length := by
   have hsum := jd_cycleWalk_sum d hv (lastBit seq) seq num bar
@@ -880,26 +880,26 @@ private theorem inv_bar_of_inv (d : JointDist) (hv : jdValid d) (seq : List Bool
   apply eq_of_add_eq_add_r (c := num * d.D ^ seq.length)
   rw [Nat.add_comm _ (num * d.D ^ seq.length), hsum, Nat.add_comm]
 
-private theorem lastBitAux_append_singleton (x : Bool) : ∀ (cur : Bool) (xs : List Bool),
+theorem lastBitAux_append_singleton (x : Bool) : ∀ (cur : Bool) (xs : List Bool),
     lastBitAux cur (xs ++ [x]) = x
   | _, [] => rfl
   | _, y :: ys => lastBitAux_append_singleton x y ys
 
-private theorem lastBit_append_singleton (x : Bool) : ∀ (xs : List Bool), xs ≠ [] → lastBit (xs ++ [x]) = x
+theorem lastBit_append_singleton (x : Bool) : ∀ (xs : List Bool), xs ≠ [] → lastBit (xs ++ [x]) = x
   | [], h => False.elim (h rfl)
   | y :: ys, _ => lastBitAux_append_singleton x y ys
 
-private theorem lastBitAux_map_not : ∀ (cur : Bool) (s : List Bool),
+theorem lastBitAux_map_not : ∀ (cur : Bool) (s : List Bool),
     lastBitAux (!cur) (s.map (!·)) = !(lastBitAux cur s)
   | _, [] => rfl
   | _, y :: ys => lastBitAux_map_not y ys
 
-private theorem lastBit_map_not : ∀ (s : List Bool), s ≠ [] → lastBit (s.map (!·)) = !(lastBit s)
+theorem lastBit_map_not : ∀ (s : List Bool), s ≠ [] → lastBit (s.map (!·)) = !(lastBit s)
   | [], h => False.elim (h rfl)
   | y :: ys, _ => lastBitAux_map_not y ys
 
 /-- Rotation invariance: rotating `x :: xs` to `xs ++ [x]` preserves invariant-belief cycle cost! -/
-private theorem cycle_rotate_inv (d : JointDist) (hv : jdValid d) (x : Bool) (xs : List Bool)
+theorem cycle_rotate_inv (d : JointDist) (hv : jdValid d) (x : Bool) (xs : List Bool)
     (hxs : xs ≠ []) (num bar Tnum Tden : Nat)
     (hinv : IsInvCycle d (x :: xs) num bar)
     (hcost : CycleCostGe d (x :: xs) num bar Tnum Tden) :
@@ -980,26 +980,26 @@ def tableFlipState (t : PureMooreTable) : PureMooreTable :=
 def jdFlipState (d : JointDist) : JointDist :=
   { D := d.D, tables := d.tables.map (fun p => (p.1, tableFlipState p.2)) }
 
-private theorem flipState_upd (t : PureMooreTable) (q x : Bool) :
+theorem flipState_upd (t : PureMooreTable) (q x : Bool) :
     (tableFlipState t).upd q x = !(t.upd (!q) x) := by
   cases q <;> cases x <;> rfl
 
-private theorem flipState_read (t : PureMooreTable) (q : Bool) :
+theorem flipState_read (t : PureMooreTable) (q : Bool) :
     (tableFlipState t).read q = t.read (!q) := by
   cases q <;> rfl
 
-private theorem flipState_cost (t : PureMooreTable) (q xp x : Bool) :
+theorem flipState_cost (t : PureMooreTable) (q xp x : Bool) :
     (tableFlipState t).cost q xp x = t.cost (!q) xp x := by
   dsimp [PureMooreTable.cost]
   rw [flipState_upd, flipState_read, Bool.not_not]
 
-private theorem flipState_weightSum (ts : List (Nat × PureMooreTable)) :
+theorem flipState_weightSum (ts : List (Nat × PureMooreTable)) :
     JointDist.weightSum (ts.map (fun p => (p.1, tableFlipState p.2))) = JointDist.weightSum ts := by
   induction ts with
   | nil => rfl
   | cons hd ts ih => cases hd; dsimp [JointDist.weightSum, List.map]; rw [ih]
 
-private theorem flipState_p1Sum (q x : Bool) (ts : List (Nat × PureMooreTable)) :
+theorem flipState_p1Sum (q x : Bool) (ts : List (Nat × PureMooreTable)) :
     JointDist.p1Sum q x (ts.map (fun p => (p.1, tableFlipState p.2))) = JointDist.p0Sum (!q) x ts := by
   induction ts with
   | nil => rfl
@@ -1010,7 +1010,7 @@ private theorem flipState_p1Sum (q x : Bool) (ts : List (Nat × PureMooreTable))
       rw [flipState_upd, ih]
       cases t.upd (!q) x <;> rfl
 
-private theorem flipState_p0Sum (q x : Bool) (ts : List (Nat × PureMooreTable)) :
+theorem flipState_p0Sum (q x : Bool) (ts : List (Nat × PureMooreTable)) :
     JointDist.p0Sum q x (ts.map (fun p => (p.1, tableFlipState p.2))) = JointDist.p1Sum (!q) x ts := by
   induction ts with
   | nil => rfl
@@ -1021,7 +1021,7 @@ private theorem flipState_p0Sum (q x : Bool) (ts : List (Nat × PureMooreTable))
       rw [flipState_upd, ih]
       cases t.upd (!q) x <;> rfl
 
-private theorem flipState_costSum (q xp x : Bool) (ts : List (Nat × PureMooreTable)) :
+theorem flipState_costSum (q xp x : Bool) (ts : List (Nat × PureMooreTable)) :
     JointDist.costSum q xp x (ts.map (fun p => (p.1, tableFlipState p.2))) = JointDist.costSum (!q) xp x ts := by
   induction ts with
   | nil => rfl
@@ -1031,10 +1031,10 @@ private theorem flipState_costSum (q xp x : Bool) (ts : List (Nat × PureMooreTa
       dsimp [JointDist.costSum, List.map]
       rw [flipState_cost, ih]
 
-private theorem flipState_valid (d : JointDist) (hv : jdValid d) : jdValid (jdFlipState d) :=
+theorem flipState_valid (d : JointDist) (hv : jdValid d) : jdValid (jdFlipState d) :=
   ⟨hv.1, by rw [jdFlipState, flipState_weightSum, hv.2]⟩
 
-private theorem flipState_cycleWalk (d : JointDist) :
+theorem flipState_cycleWalk (d : JointDist) :
     ∀ (xp : Bool) (seq : List Bool) (num bar : Nat),
       jdCycleWalk (jdFlipState d) xp seq num bar =
       let r := jdCycleWalk d xp seq bar num
@@ -1055,7 +1055,7 @@ private theorem flipState_cycleWalk (d : JointDist) :
     rw [hn, hb, hc, flipState_cycleWalk d x xs (jdNextBar d x bar num) (jdNextNum d x bar num)]
     rfl
 
-private theorem hasCycleGe_of_flipState (d : JointDist) (hv : jdValid d) (Tnum Tden : Nat)
+theorem hasCycleGe_of_flipState (d : JointDist) (hv : jdValid d) (Tnum Tden : Nat)
     (h : HasCycleGe (jdFlipState d) Tnum Tden) : HasCycleGe d Tnum Tden := by
   obtain ⟨seq, hmem, num, bar, hinv, hcost⟩ := h
   refine ⟨seq, hmem, bar, num, ?_, ?_⟩
@@ -1075,11 +1075,11 @@ def tableFlipInput (t : PureMooreTable) : PureMooreTable :=
 def jdFlipInput (d : JointDist) : JointDist :=
   { D := d.D, tables := d.tables.map (fun p => (p.1, tableFlipInput p.2)) }
 
-private theorem flipInput_upd (t : PureMooreTable) (q x : Bool) :
+theorem flipInput_upd (t : PureMooreTable) (q x : Bool) :
     (tableFlipInput t).upd q x = t.upd q (!x) := by
   cases q <;> cases x <;> rfl
 
-private theorem flipInput_cost (t : PureMooreTable) (q xp x : Bool) :
+theorem flipInput_cost (t : PureMooreTable) (q xp x : Bool) :
     (tableFlipInput t).cost q xp x = t.cost q (!xp) (!x) := by
   dsimp [PureMooreTable.cost]
   rw [flipInput_upd]
@@ -1087,13 +1087,13 @@ private theorem flipInput_cost (t : PureMooreTable) (q xp x : Bool) :
   | false => dsimp [PureMooreTable.read, tableFlipInput]; cases xp <;> cases t.r0 <;> rfl
   | true  => dsimp [PureMooreTable.read, tableFlipInput]; cases xp <;> cases t.r1 <;> rfl
 
-private theorem flipInput_weightSum (ts : List (Nat × PureMooreTable)) :
+theorem flipInput_weightSum (ts : List (Nat × PureMooreTable)) :
     JointDist.weightSum (ts.map (fun p => (p.1, tableFlipInput p.2))) = JointDist.weightSum ts := by
   induction ts with
   | nil => rfl
   | cons hd ts ih => cases hd; dsimp [JointDist.weightSum, List.map]; rw [ih]
 
-private theorem flipInput_p1Sum (q x : Bool) (ts : List (Nat × PureMooreTable)) :
+theorem flipInput_p1Sum (q x : Bool) (ts : List (Nat × PureMooreTable)) :
     JointDist.p1Sum q x (ts.map (fun p => (p.1, tableFlipInput p.2))) = JointDist.p1Sum q (!x) ts := by
   induction ts with
   | nil => rfl
@@ -1101,7 +1101,7 @@ private theorem flipInput_p1Sum (q x : Bool) (ts : List (Nat × PureMooreTable))
     cases hd with
     | mk w t => dsimp [JointDist.p1Sum, List.map]; rw [flipInput_upd, ih]
 
-private theorem flipInput_p0Sum (q x : Bool) (ts : List (Nat × PureMooreTable)) :
+theorem flipInput_p0Sum (q x : Bool) (ts : List (Nat × PureMooreTable)) :
     JointDist.p0Sum q x (ts.map (fun p => (p.1, tableFlipInput p.2))) = JointDist.p0Sum q (!x) ts := by
   induction ts with
   | nil => rfl
@@ -1109,7 +1109,7 @@ private theorem flipInput_p0Sum (q x : Bool) (ts : List (Nat × PureMooreTable))
     cases hd with
     | mk w t => dsimp [JointDist.p0Sum, List.map]; rw [flipInput_upd, ih]
 
-private theorem flipInput_costSum (q xp x : Bool) (ts : List (Nat × PureMooreTable)) :
+theorem flipInput_costSum (q xp x : Bool) (ts : List (Nat × PureMooreTable)) :
     JointDist.costSum q xp x (ts.map (fun p => (p.1, tableFlipInput p.2))) = JointDist.costSum q (!xp) (!x) ts := by
   induction ts with
   | nil => rfl
@@ -1117,10 +1117,10 @@ private theorem flipInput_costSum (q xp x : Bool) (ts : List (Nat × PureMooreTa
     cases hd with
     | mk w t => dsimp [JointDist.costSum, List.map]; rw [flipInput_cost, ih]
 
-private theorem flipInput_valid (d : JointDist) (hv : jdValid d) : jdValid (jdFlipInput d) :=
+theorem flipInput_valid (d : JointDist) (hv : jdValid d) : jdValid (jdFlipInput d) :=
   ⟨hv.1, by rw [jdFlipInput, flipInput_weightSum, hv.2]⟩
 
-private theorem flipInput_cycleWalk (d : JointDist) :
+theorem flipInput_cycleWalk (d : JointDist) :
     ∀ (xp : Bool) (seq : List Bool) (num bar : Nat),
       jdCycleWalk (jdFlipInput d) xp seq num bar =
       jdCycleWalk d (!xp) (seq.map (!·)) num bar
@@ -1141,7 +1141,7 @@ private theorem flipInput_cycleWalk (d : JointDist) :
         len_map2]
     rfl
 
-private theorem hasCycleGe_of_flipInput (d : JointDist) (hv : jdValid d) (Tnum Tden : Nat)
+theorem hasCycleGe_of_flipInput (d : JointDist) (hv : jdValid d) (Tnum Tden : Nat)
     (h : HasCycleGe (jdFlipInput d) Tnum Tden) : HasCycleGe d Tnum Tden := by
   obtain ⟨seq, hmem, num, bar, hinv, hcost⟩ := h
   have hmem' : seq = [false] ∨ seq = [true] ∨ seq = [false, true] ∨
@@ -1196,7 +1196,7 @@ private theorem hasCycleGe_of_flipInput (d : JointDist) (hv : jdValid d) (Tnum T
 def jdS0 (d : JointDist) : Nat := d.p1Num false false + d.p1Num true false
 def jdS1 (d : JointDist) : Nat := d.p1Num false true  + d.p1Num true true
 
-private theorem flipState_s0_s1 (d : JointDist) (hv : jdValid d) :
+theorem flipState_s0_s1 (d : JointDist) (hv : jdValid d) :
     jdS0 (jdFlipState d) + jdS0 d = 2 * d.D ∧ jdS1 (jdFlipState d) + jdS1 d = 2 * d.D := by
   have h00 := jd_p0_add_p1 d hv false false
   have h10 := jd_p0_add_p1 d hv true  false
@@ -1212,7 +1212,7 @@ private theorem flipState_s0_s1 (d : JointDist) (hv : jdValid d) :
     change (d.p0Num true true + d.p0Num false true) + (d.p1Num false true + d.p1Num true true) = 2 * d.D
     rw [Nat.add_comm (d.p0Num true true), Nat.add_add_add_comm, h01, h11, Nat.two_mul]
 
-private theorem flipInput_s0_s1 (d : JointDist) :
+theorem flipInput_s0_s1 (d : JointDist) :
     jdS0 (jdFlipInput d) = jdS1 d ∧ jdS1 (jdFlipInput d) = jdS0 d := by
   constructor <;>
   · dsimp [jdS0, jdS1, JointDist.p1Num, jdFlipInput]
@@ -1332,13 +1332,13 @@ def SAa.invPos : SAa → Bool × SAa
                     iabs (n2 - d0sq * e2) + iabs (n3 - d0sq * e3) + ssq * aerr
       (true, ⟨q0 + remMid, e0, e1, e2, e3, safeDivCeil linRem d0sq + remMid⟩)
 
-private theorem zMul_sub (x y z : Z) : zEq (zMul x (zSub y z)) (zSub (zMul x y) (zMul x z)) :=
+theorem zMul_sub (x y z : Z) : zEq (zMul x (zSub y z)) (zSub (zMul x y) (zMul x z)) :=
   zEq_trans (zMul_add x y (zNeg z)) (zAdd_congr (zEq_refl _) (zMul_neg_r x z))
 
-private theorem zSub_mul (x y z : Z) : zEq (zMul (zSub x y) z) (zSub (zMul x z) (zMul y z)) :=
+theorem zSub_mul (x y z : Z) : zEq (zMul (zSub x y) z) (zSub (zMul x z) (zMul y z)) :=
   zEq_trans (zAdd_mul x (zNeg y) z) (zAdd_congr (zEq_refl _) (zMul_neg_l y z))
 
-private theorem safeDivCeil_spec (a b : Int) (hb : zLt (0, 0) (toZ b)) :
+theorem safeDivCeil_spec (a b : Int) (hb : zLt (0, 0) (toZ b)) :
     zLe (0, 0) (toZ (safeDivCeil a b)) ∧ zLe (toZ a) (zMul (toZ b) (toZ (safeDivCeil a b))) := by
   dsimp [safeDivCeil]
   cases ha : iLe a 0 with
@@ -1400,13 +1400,13 @@ def Enc (ctx : NoiseCtx) (a : SAa) (vNum vDen : Z) : Prop :=
     (zSub (zMul (zOfNat (S_nat * ctx.M)) vNum) (zMul vDen (a.evalLin ctx)))
     (zMul vDen (zMul (zOfNat ctx.M) (toZ a.err)))
 
-private theorem zMul_ofNat (a b : Nat) : zEq (zMul (zOfNat a) (zOfNat b)) (zOfNat (a * b)) := by
+theorem zMul_ofNat (a b : Nat) : zEq (zMul (zOfNat a) (zOfNat b)) (zOfNat (a * b)) := by
   dsimp [zEq, zMul, zOfNat]; rw [Nat.zero_mul, Nat.add_zero]
 
-private theorem zLt_ofNat_pos {n : Nat} (hn : 0 < n) : zLt (0, 0) (zOfNat n) := by
+theorem zLt_ofNat_pos {n : Nat} (hn : 0 < n) : zLt (0, 0) (zOfNat n) := by
   dsimp [zLt, zOfNat]; exact hn
 
-private theorem zMul_pos_pos {a b : Z} (ha : zLt (0, 0) a) (hb : zLt (0, 0) b) :
+theorem zMul_pos_pos {a b : Z} (ha : zLt (0, 0) a) (hb : zLt (0, 0) b) :
     zLt (0, 0) (zMul a b) := by
   dsimp [zLt] at ha hb ⊢
   rw [Nat.zero_add] at ha hb ⊢
@@ -1434,7 +1434,7 @@ private theorem zMul_pos_pos {a b : Z} (ha : zLt (0, 0) a) (hb : zLt (0, 0) b) :
   have hlt := Nat.add_lt_add_right hprod (a.1 * b.2 + a.2 * b.1)
   rw [Nat.zero_add] at hlt; exact hlt
 
-private theorem zSub_eq_add_sub (a b c : Z) : zEq (zSub a c) (zAdd (zSub a b) (zSub b c)) := by
+theorem zSub_eq_add_sub (a b c : Z) : zEq (zSub a c) (zAdd (zSub a b) (zSub b c)) := by
   dsimp [zEq, zAdd, zSub]
   rw [Nat.add_assoc a.2 b.1, ← Nat.add_assoc b.1 b.2 c.1,
       Nat.add_comm a.2 ((b.1 + b.2) + c.1), Nat.add_assoc (b.1 + b.2) c.1 a.2,
@@ -1786,29 +1786,29 @@ private theorem enc_divPos {ctx : NoiseCtx} {a : SAa} {n d : Z} (k : Int) (hk : 
       exact zEq_trans (zEq_symm (zMul_assoc d (toZ k) _)) (zMul_congr (zMul_comm d (toZ k)) (zEq_refl _))
     exact zAbsLe_trans hbound hle_final
 
-private theorem zAbsLe_of_mul_pos {k x b : Z} (hk : zLt (0, 0) k)
+theorem zAbsLe_of_mul_pos {k x b : Z} (hk : zLt (0, 0) k)
     (h : zAbsLe (zMul k x) (zMul k b)) : zAbsLe x b :=
   ⟨zLe_of_mul_pos hk (zLe_congr (zEq_symm (zMul_neg_r k b)) (zEq_refl _) h.1),
    zLe_of_mul_pos hk h.2⟩
 
-private theorem zAdd_sub_cancel (a b : Z) : zEq (zAdd (zSub a b) b) a := by
+theorem zAdd_sub_cancel (a b : Z) : zEq (zAdd (zSub a b) b) a := by
   dsimp [zEq, zAdd, zSub]
   rw [Nat.add_assoc a.1 b.2 b.1, Nat.add_comm b.2 b.1, ← Nat.add_assoc a.1 b.1 b.2,
       Nat.add_assoc (a.1 + b.1) b.2 a.2, Nat.add_comm b.2 a.2,
       Nat.add_assoc a.1 b.1 (a.2 + b.2), Nat.add_comm b.1 (a.2 + b.2),
       Nat.add_assoc a.2 b.2 b.1, Nat.add_comm b.2 b.1, ← Nat.add_assoc a.2 b.1 b.2]
 
-private theorem zAdd_sub_cancel_l (a b : Z) : zEq (zAdd a (zSub b a)) b :=
+theorem zAdd_sub_cancel_l (a b : Z) : zEq (zAdd a (zSub b a)) b :=
   zEq_trans (zAdd_comm a (zSub b a)) (zAdd_sub_cancel b a)
 
-private theorem zSub_add_cancel_l (a b : Z) : zEq (zSub (zAdd a b) a) b := by
+theorem zSub_add_cancel_l (a b : Z) : zEq (zSub (zAdd a b) a) b := by
   dsimp [zEq, zAdd, zSub]
   rw [Nat.add_assoc a.1 b.1 a.2, Nat.add_comm b.1 a.2, ← Nat.add_assoc a.1 a.2 b.1,
       Nat.add_assoc (a.1 + a.2) b.1 b.2, Nat.add_comm (a.2 + b.2) a.1,
       ← Nat.add_assoc a.1 a.2 b.2, Nat.add_comm b.1 ((a.1 + a.2) + b.2),
       Nat.add_assoc (a.1 + a.2) b.2 b.1, Nat.add_comm b.2 b.1]
 
-private theorem zLt_of_le_lt {a b c : Z} (h1 : zLe a b) (h2 : zLt b c) : zLt a c := by
+theorem zLt_of_le_lt {a b c : Z} (h1 : zLe a b) (h2 : zLt b c) : zLt a c := by
   have h1' : zLe (zAdd a (1, 0)) (zAdd b (1, 0)) := zLe_add h1 (zLe_refl (1, 0))
   have h2' : zLe (zAdd b (1, 0)) c := by
     dsimp [zLe, zAdd]; rw [Nat.add_zero, Nat.add_assoc, Nat.add_comm 1 c.2, ← Nat.add_assoc]; exact h2
@@ -1817,7 +1817,7 @@ private theorem zLt_of_le_lt {a b c : Z} (h1 : zLe a b) (h2 : zLt b c) : zLt a c
   rw [Nat.add_zero, Nat.add_assoc, Nat.add_comm 1 c.2, ← Nat.add_assoc] at h3
   exact h3
 
-private theorem zLt_of_mul_pos {k x y : Z} (hk : zLt (0, 0) k) (h : zLt (zMul k x) (zMul k y)) :
+theorem zLt_of_mul_pos {k x y : Z} (hk : zLt (0, 0) k) (h : zLt (zMul k x) (zMul k y)) :
     zLt x y := by
   have hle : zLe x y := zLe_of_mul_pos hk (zLe_of_zLt h)
   cases Nat.eq_or_lt_of_le hle with
@@ -1826,7 +1826,7 @@ private theorem zLt_of_mul_pos {k x y : Z} (hk : zLt (0, 0) k) (h : zLt (zMul k 
     dsimp [zLt] at h; rw [hm] at h; exact False.elim (Nat.lt_irrefl _ h)
   | inr hlt => exact hlt
 
-private theorem zMul_sq_nonneg (x : Z) : zLe (0, 0) (zMul x x) := by
+theorem zMul_sq_nonneg (x : Z) : zLe (0, 0) (zMul x x) := by
   dsimp [zLe, zMul]; rw [Nat.zero_add]
   cases Nat.le_total x.1 x.2 with
   | inl hle =>
@@ -1855,7 +1855,7 @@ private theorem zMul_sq_nonneg (x : Z) : zLe (0, 0) (zMul x x) := by
           Nat.add_assoc (x.2 * d) (x.2 * d)]
     rw [heq]; exact Nat.le_add_left _ _
 
-private theorem zAbsLe_of_nonneg_le_two {x b : Z} (hx0 : zLe (0, 0) x)
+theorem zAbsLe_of_nonneg_le_two {x b : Z} (hx0 : zLe (0, 0) x)
     (hxb : zLe x (zMul (2, 0) b)) : zAbsLe (zSub x b) b := by
   constructor
   · have h : zLe (zAdd (zNeg b) b) (zAdd (zSub x b) b) := by
@@ -1868,7 +1868,7 @@ private theorem zAbsLe_of_nonneg_le_two {x b : Z} (hx0 : zLe (0, 0) x)
       rw [Nat.zero_mul, Nat.zero_mul, Nat.add_zero, Nat.add_zero, Nat.two_mul, Nat.two_mul]
     exact zLe_add_cancel_r h
 
-private theorem zAbsLe_nonneg_self {x : Z} (hx : zLe (0, 0) x) : zAbsLe x x :=
+theorem zAbsLe_nonneg_self {x : Z} (hx : zLe (0, 0) x) : zAbsLe x x :=
   ⟨zLe_trans (zLe_neg hx) hx, zLe_refl x⟩
 
 private theorem enc_mul {ctx : NoiseCtx} {a b : SAa} {n1 d1 n2 d2 : Z}
@@ -2586,21 +2586,21 @@ def Box4.inBox (b : Box4) (d : JointDist) : Prop :=
   zAbsLe (zSub (zOfNat (S_nat * d.p1Num true  false)) (zMul (toZ b.c2) (zOfNat d.D))) (zMul (toZ b.r2) (zOfNat d.D)) ∧
   zAbsLe (zSub (zOfNat (S_nat * d.p1Num true  true))  (zMul (toZ b.c3) (zOfNat d.D))) (zMul (toZ b.r3) (zOfNat d.D))
 
-private def rPos : Int → Nat
+def rPos : Int → Nat
   | Int.ofNat n   => match n with | 0 => 1 | k + 1 => k + 1
   | Int.negSucc _ => 1
 
-private theorem rPos_pos (r : Int) : 0 < rPos r := by
+theorem rPos_pos (r : Int) : 0 < rPos r := by
   cases r with
   | ofNat n => cases n <;> exact Nat.zero_lt_succ _
   | negSucc _ => exact Nat.zero_lt_one
 
-private def mkNoiseVar (r : Int) (other : Nat) (diff : Z) : Z :=
+def mkNoiseVar (r : Int) (other : Nat) (diff : Z) : Z :=
   match r with
   | Int.ofNat n   => match n with | 0 => (0, 0) | _ + 1 => zMul (zOfNat other) diff
   | Int.negSucc _ => (0, 0)
 
-private theorem mkNoiseVar_spec (r : Int) (hr : zLe (0, 0) (toZ r)) (other D : Nat) (diff : Z)
+theorem mkNoiseVar_spec (r : Int) (hr : zLe (0, 0) (toZ r)) (other D : Nat) (diff : Z)
     (hdiff : zAbsLe diff (zMul (toZ r) (zOfNat D))) :
     zAbsLe (mkNoiseVar r other diff) (zOfNat (rPos r * other * D)) ∧
     zEq (zMul (toZ r) (mkNoiseVar r other diff)) (zMul (zOfNat (rPos r * other)) diff) := by
@@ -2635,7 +2635,7 @@ private theorem mkNoiseVar_spec (r : Int) (hr : zLe (0, 0) (toZ r)) (other D : N
       · exact zEq_trans (zEq_symm (zMul_assoc (zOfNat (k + 1)) (zOfNat other) diff))
           (zMul_congr (zMul_ofNat (k + 1) other) (zEq_refl diff))
 
-private def Box4.toCtx (b : Box4) (d : JointDist) (hv : jdValid d) (hbv : b.valid) (hin : b.inBox d) : NoiseCtx :=
+def Box4.toCtx (b : Box4) (d : JointDist) (hv : jdValid d) (hbv : b.valid) (hin : b.inBox d) : NoiseCtx :=
   let R0 := rPos b.r0; let R1 := rPos b.r1; let R2 := rPos b.r2; let R3 := rPos b.r3
   let M  := R0 * R1 * R2 * R3 * d.D
   have hM : 0 < M := mul_pos2 (mul_pos2 (mul_pos2 (mul_pos2 (rPos_pos _) (rPos_pos _)) (rPos_pos _)) (rPos_pos _)) hv.1
@@ -2770,23 +2770,23 @@ private def boolInt : Bool → Int
   | true  => 1
   | false => 0
 
-private theorem bool_and_elim {a b : Bool} (h : (a && b) = true) : a = true ∧ b = true := by
+theorem bool_and_elim {a b : Bool} (h : (a && b) = true) : a = true ∧ b = true := by
   cases a with
   | false => exact Bool.noConfusion h
   | true => exact ⟨rfl, h⟩
 
-private theorem not_bool_eq_false {a : Bool} (h : (!a) = false) : a = true := by
+theorem not_bool_eq_false {a : Bool} (h : (!a) = false) : a = true := by
   cases a with
   | false => exact Bool.noConfusion h
   | true => rfl
 
-private theorem zLe_sub_of_le_add {a b c : Z} (h : zLe a (zSub b c)) : zLe (zAdd a c) b :=
+theorem zLe_sub_of_le_add {a b c : Z} (h : zLe a (zSub b c)) : zLe (zAdd a c) b :=
   zLe_congr (zEq_refl _) (zAdd_sub_cancel b c) (zLe_add h (zLe_refl c))
 
-private theorem zLe_of_add_neg_le {a b c : Z} (h : zLe (zSub a b) c) : zLe a (zAdd b c) :=
+theorem zLe_of_add_neg_le {a b c : Z} (h : zLe (zSub a b) c) : zLe a (zAdd b c) :=
   zLe_congr (zAdd_sub_cancel_l b a) (zEq_refl _) (zLe_add (zLe_refl b) h)
 
-private theorem zSub_le_of_le_add {a b c : Z} (h : zLe a (zAdd b c)) : zLe (zSub a c) b :=
+theorem zSub_le_of_le_add {a b c : Z} (h : zLe a (zAdd b c)) : zLe (zSub a c) b :=
   zLe_add_cancel_r (c := c) (zLe_congr (zEq_symm (zAdd_sub_cancel a c)) (zEq_refl _) h)
 
 private theorem check20_rad_bound (b : Box4) (d : JointDist) (hv : jdValid d) (hbv : b.valid) (hin : b.inBox d)
@@ -3802,7 +3802,7 @@ private theorem check20_sound (b : Box4) (d : JointDist) (hv : jdValid d) (hbv :
 
 /-! ### Exact Linearity of `jdCycleWalk` and 6-Cycle Rational Cost Formulas -/
 
-private theorem jd_cycleWalk_add (d : JointDist) :
+theorem jd_cycleWalk_add (d : JointDist) :
     ∀ (xp : Bool) (seq : List Bool) (n1 b1 n2 b2 : Nat),
       jdCycleWalk d xp seq (n1 + n2) (b1 + b2) =
       let r1 := jdCycleWalk d xp seq n1 b1
@@ -3826,7 +3826,7 @@ private theorem jd_cycleWalk_add (d : JointDist) :
       rw [dist2 b1 b2, dist2 n1 n2, Nat.add_add_add_comm, dist2]
     rw [hc, Nat.add_add_add_comm]
 
-private theorem jd_cycleWalk_linear (d : JointDist) (xp : Bool) (seq : List Bool) (num bar : Nat) :
+theorem jd_cycleWalk_linear (d : JointDist) (xp : Bool) (seq : List Bool) (num bar : Nat) :
     let w0 := jdCycleWalk d xp seq 0 1
     let w1 := jdCycleWalk d xp seq 1 0
     jdCycleWalk d xp seq num bar =
@@ -3838,7 +3838,7 @@ private theorem jd_cycleWalk_linear (d : JointDist) (xp : Bool) (seq : List Bool
   rw [hn, hb, jd_cycleWalk_scale d bar xp seq 0 1, jd_cycleWalk_scale d num xp seq 1 0] at h1
   exact h1
 
-private theorem isInv_of_walk01 (d : JointDist) (hv : jdValid d) (seq : List Bool)
+theorem isInv_of_walk01 (d : JointDist) (hv : jdValid d) (seq : List Bool)
     (hpos : 0 < (jdCycleWalk d (lastBit seq) seq 0 1).1 + (jdCycleWalk d (lastBit seq) seq 1 0).2.1) :
     IsInvCycle d seq (jdCycleWalk d (lastBit seq) seq 0 1).1 (jdCycleWalk d (lastBit seq) seq 1 0).2.1 := by
   refine ⟨hpos, ?_⟩
@@ -3979,7 +3979,7 @@ private theorem jdStepCost_Z (d : JointDist) (hv : jdValid d) (xp x : Bool) (num
         Nat.add_comm (bar * d.stepCostNum false false x + bar * (4 * jdZNum d false x))
           (num * d.stepCostNum true false x + num * (4 * jdZNum d true x))]
 
-private theorem jdNextNum_Z (d : JointDist) (x : Bool) (num bar : Nat) :
+theorem jdNextNum_Z (d : JointDist) (x : Bool) (num bar : Nat) :
     zEq (zOfNat (jdNextNum d x num bar))
         (zAdd (zMul (zOfNat (d.p1Num false x)) (zOfNat (num + bar)))
               (zMul (zSub (zOfNat (d.p1Num true x)) (zOfNat (d.p1Num false x))) (zOfNat num))) := by
@@ -3991,13 +3991,13 @@ private theorem jdNextNum_Z (d : JointDist) (x : Bool) (num bar : Nat) :
 
 /-! ### Affine Recurrence & Accumulator Soundness -/
 
-private def affFold (d : JointDist) (a b : Z) (dp : Nat) : List Bool → Z × Z × Nat
+def affFold (d : JointDist) (a b : Z) (dp : Nat) : List Bool → Z × Z × Nat
   | [] => (a, b, dp)
   | x :: xs =>
     let sx := zSub (zOfNat (d.p1Num true x)) (zOfNat (d.p1Num false x))
     affFold d (zMul sx a) (zAdd (zMul (zOfNat (d.p1Num false x)) (zOfNat dp)) (zMul sx b)) (dp * d.D) xs
 
-private theorem affFold_walk (d : JointDist) (hv : jdValid d) :
+theorem affFold_walk (d : JointDist) (hv : jdValid d) :
     ∀ (seq : List Bool) (xp : Bool) (num bar : Nat) (a b : Z) (dp : Nat) (num0 bar0 : Nat),
       num + bar = (num0 + bar0) * dp →
       zEq (zOfNat num) (zAdd (zMul b (zOfNat (num0 + bar0))) (zMul a (zOfNat num0))) →
@@ -4024,7 +4024,7 @@ private theorem affFold_walk (d : JointDist) (hv : jdValid d) :
       exact zEq_trans (zAdd_congr h1 h2)
         (zEq_trans (zEq_symm (zAdd_assoc _ _ _)) (zAdd_congr (zEq_symm (zAdd_mul _ _ _)) (zEq_refl _)))
 
-private theorem walk_aff_den (d : JointDist) (hv : jdValid d) (seq : List Bool) :
+theorem walk_aff_den (d : JointDist) (hv : jdValid d) (seq : List Bool) :
     let w0 := jdCycleWalk d (lastBit seq) seq 0 1
     let w1 := jdCycleWalk d (lastBit seq) seq 1 0
     let r  := affFold d (1, 0) (0, 0) 1 seq
@@ -4080,12 +4080,12 @@ private theorem acc_base (ctx : NoiseCtx) (d : JointDist) (Tnum Tden : Nat) :
   Or.inr ⟨(0, 0), (0, 0), (1, 0), enc_zero ctx, enc_zero ctx,
     Or.inl ⟨rfl, rfl, rfl, rfl, rfl, rfl⟩⟩
 
-private theorem zLt_add_lt {a b c d : Z} (h1 : zLt a b) (h2 : zLt c d) : zLt (zAdd a c) (zAdd b d) := by
+theorem zLt_add_lt {a b c d : Z} (h1 : zLt a b) (h2 : zLt c d) : zLt (zAdd a c) (zAdd b d) := by
   dsimp [zLt, zAdd] at h1 h2 ⊢
   rw [Nat.add_add_add_comm a.1 c.1 b.2 d.2, Nat.add_add_add_comm b.1 d.1 a.2 c.2]
   exact Nat.add_lt_add h1 h2
 
-private theorem zMul_lt_mul_pos {k x y : Z} (hk : zLt (0, 0) k) (h : zLt x y) :
+theorem zMul_lt_mul_pos {k x y : Z} (hk : zLt (0, 0) k) (h : zLt x y) :
     zLt (zMul k x) (zMul k y) := by
   have hsub : zLt (0, 0) (zSub y x) := by
     dsimp [zLt, zSub]; rw [Nat.zero_add, Nat.add_comm y.2 x.1]; exact h
@@ -4373,17 +4373,17 @@ def rootBox : Box4 := ⟨614400, 614400, 614400, 614400, 614400, 614400, 614400,
 
 /-! ### Exact Cost Identities for the 6 Canonical Cycles -/
 
-private theorem zEq_of_iLe_both {a b : Int} (h1 : iLe a b = true) (h2 : iLe b a = true) :
+theorem zEq_of_iLe_both {a b : Int} (h1 : iLe a b = true) (h2 : iLe b a = true) :
     zEq (toZ a) (toZ b) :=
   Nat.le_antisymm (zLe_of_iLe a b h1) (zLe_of_iLe b a h2)
 
-private theorem nat_eq_of_beq : ∀ m n : Nat, Nat.beq m n = true → m = n
+theorem nat_eq_of_beq : ∀ m n : Nat, Nat.beq m n = true → m = n
   | 0, 0, _ => rfl
   | 0, _ + 1, h => Bool.noConfusion h
   | _ + 1, 0, h => Bool.noConfusion h
   | m + 1, n + 1, h => congrArg Nat.succ (nat_eq_of_beq m n h)
 
-private theorem cost_c0 (d : JointDist) (hv : jdValid d) (num bar : Nat) :
+theorem cost_c0 (d : JointDist) (hv : jdValid d) (num bar : Nat) :
     let D := zOfNat d.D
     let N := zOfNat (num + bar)
     let z00 := zOfNat (jdZNum d false false)
@@ -4405,7 +4405,7 @@ private theorem cost_c0 (d : JointDist) (hv : jdValid d) (num bar : Nat) :
     refine zEq_trans (zMul_assoc (zOfNat num) (12, 0) _) (zEq_trans (zMul_congr (zEq_refl _) (zEq_symm (zMul_assoc (12, 0) (0, 4) _))) ?_)
     exact zEq_trans (zEq_symm (zMul_assoc (zOfNat num) (0, 48) _)) (zEq_trans (zMul_comm _ _) (zMul_congr (zEq_refl _) (zMul_comm (zOfNat num) (0, 48))))
 
-private theorem cost_c1 (d : JointDist) (hv : jdValid d) (num bar : Nat) :
+theorem cost_c1 (d : JointDist) (hv : jdValid d) (num bar : Nat) :
     let D := zOfNat d.D
     let N := zOfNat (num + bar)
     let z01 := zOfNat (jdZNum d false true)
@@ -4425,7 +4425,7 @@ private theorem cost_c1 (d : JointDist) (hv : jdValid d) (num bar : Nat) :
     refine zEq_trans (zMul_assoc (zOfNat num) (12, 0) _) (zEq_trans (zMul_congr (zEq_refl _) (zEq_symm (zMul_assoc (12, 0) (4, 0) _))) ?_)
     exact zEq_trans (zEq_symm (zMul_assoc (zOfNat num) (48, 0) _)) (zEq_trans (zMul_comm _ _) (zMul_congr (zEq_refl _) (zMul_comm (zOfNat num) (48, 0))))
 
-private theorem cost_c2 (d : JointDist) (hv : jdValid d) (num bar : Nat) :
+theorem cost_c2 (d : JointDist) (hv : jdValid d) (num bar : Nat) :
     let D := zOfNat d.D
     let N := zOfNat (num + bar)
     let ND := zMul N D
@@ -4490,7 +4490,7 @@ private theorem cost_c2 (d : JointDist) (hv : jdValid d) (num bar : Nat) :
       exact zEq_trans (zMul_congr (zEq_refl _) (zEq_symm (zMul_assoc (6, 0) (0, 4) _)))
         (zEq_trans (zEq_symm (zMul_assoc _ (0, 24) _)) (zEq_trans (zMul_comm _ _) (zMul_congr (zEq_refl _) (zMul_comm _ (0, 24)))))
 
-private theorem verifyLeaf01_sound (b : Box4) (d : JointDist) (hv : jdValid d) (hbv : b.valid) (hin : b.inBox d)
+theorem verifyLeaf01_sound (b : Box4) (d : JointDist) (hv : jdValid d) (hbv : b.valid) (hin : b.inBox d)
     (Tnum Tden : Nat) (tgt : Int)
     (htgt : zLe (zOfNat (Tnum * S_nat)) (zMul (zOfNat Tden) (toZ tgt)))
     (m00 m01 m02 m03 m10 m11 m12 m13 : Int)
@@ -4754,7 +4754,7 @@ private theorem enc_sub_same {ctx : NoiseCtx} {a b : SAa} {na nb d : Z}
 
 private theorem zPow_ofNat (d k : Nat) : zEq (zOfNat (d ^ k)) (zOfNat (d ^ k)) := zEq_refl _
 
-private theorem cost_c3 (d : JointDist) (hv : jdValid d) (num bar : Nat) :
+theorem cost_c3 (d : JointDist) (hv : jdValid d) (num bar : Nat) :
     let D := zOfNat d.D
     let D2 := zOfNat (d.D ^ 2)
     let N := zOfNat (num + bar)
@@ -4875,7 +4875,7 @@ private theorem cost_c3 (d : JointDist) (hv : jdValid d) (num bar : Nat) :
       exact zEq_trans (zMul_congr (zEq_refl _) (zEq_symm (zMul_assoc (4, 0) (0, 4) dz1)))
         (zEq_trans (zEq_symm (zMul_assoc _ (0, 16) dz1)) (zEq_trans (zMul_comm _ dz1) (zMul_congr (zEq_refl dz1) (zMul_comm _ (0, 16)))))
 
-private theorem cost_c4 (d : JointDist) (hv : jdValid d) (num bar : Nat) :
+theorem cost_c4 (d : JointDist) (hv : jdValid d) (num bar : Nat) :
     let D := zOfNat d.D
     let D2 := zOfNat (d.D ^ 2)
     let N := zOfNat (num + bar)
@@ -4987,7 +4987,7 @@ private theorem cost_c4 (d : JointDist) (hv : jdValid d) (num bar : Nat) :
       exact zEq_trans (zMul_congr (zEq_refl _) (zEq_symm (zMul_assoc (4, 0) (4, 0) dz1)))
         (zEq_trans (zEq_symm (zMul_assoc _ (16, 0) dz1)) (zEq_trans (zMul_comm _ dz1) (zMul_congr (zEq_refl dz1) (zMul_comm _ (16, 0)))))
 
-private theorem cost_c5 (d : JointDist) (hv : jdValid d) (num bar : Nat) :
+theorem cost_c5 (d : JointDist) (hv : jdValid d) (num bar : Nat) :
     let D := zOfNat d.D
     let D2 := zOfNat (d.D ^ 2)
     let D3 := zOfNat (d.D ^ 3)
@@ -5143,14 +5143,14 @@ private theorem cost_c5 (d : JointDist) (hv : jdValid d) (num bar : Nat) :
 
 /-! ### `verifyLeaf` Soundness via 6-Stage `AccBound` Induction -/
 
-private theorem zPow_pos (d : Nat) (hd : 0 < d) : ∀ k : Nat, 0 < d ^ k
+theorem zPow_pos (d : Nat) (hd : 0 < d) : ∀ k : Nat, 0 < d ^ k
   | 0 => Nat.zero_lt_one
   | k + 1 => mul_pos2 (zPow_pos d hd k) hd
 
-private theorem nat_pos_of_zLt_zero {n : Nat} (h : zLt (0, 0) (zOfNat n)) : 0 < n := by
+theorem nat_pos_of_zLt_zero {n : Nat} (h : zLt (0, 0) (zOfNat n)) : 0 < n := by
   dsimp [zLt, zOfNat] at h; exact h
 
-private theorem nat_pos_of_beq_false {n : Nat} (h : Nat.beq n 0 = false) : 0 < n := by
+theorem nat_pos_of_beq_false {n : Nat} (h : Nat.beq n 0 = false) : 0 < n := by
   cases n with
   | zero => exact Bool.noConfusion h
   | succ k => exact Nat.zero_lt_succ k
@@ -5264,10 +5264,10 @@ private theorem scale_cost_dz (l : Nat) (dz c_term : Z) (c : Int) :
     (zEq_trans (zMul_congr (zMul_comm (zOfNat l) dz) (zEq_refl _))
       (zEq_trans (zMul_assoc dz (zOfNat l) _) (zMul_congr (zEq_refl dz) (zMul_toZ_nat c l c_term))))
 
-private theorem zMul_one_l (x : Z) : zEq (zMul (1, 0) x) x := by
+theorem zMul_one_l (x : Z) : zEq (zMul (1, 0) x) x := by
   dsimp [zEq, zMul]; rw [Nat.one_mul, Nat.one_mul, Nat.zero_mul, Nat.zero_mul, Nat.add_zero, Nat.add_zero]
 
-private theorem zMul_zero_r (x : Z) : zEq (zMul x (0, 0)) (0, 0) := by
+theorem zMul_zero_r (x : Z) : zEq (zMul x (0, 0)) (0, 0) := by
   dsimp [zEq, zMul]
 
 private theorem zSub_sub_eq_sub_add_comm (a b c : Z) :
@@ -5820,7 +5820,7 @@ private theorem leafStage5_sound {ctx : NoiseCtx} {d : JointDist} (hv : jdValid 
     · refine zEq_trans (zMul_congr (zMul_ofNat _ _) (zEq_refl _)) (zEq_trans (zMul_ofNat _ _) ?_)
       dsimp [List.length]; rw [Nat.one_mul, assoc2 (num + bar) (d.D ^ 3) d.D, ← Nat.pow_succ]; exact zEq_refl _
 
-private theorem verifyLeaf_sound (b : Box4) (d : JointDist) (hv : jdValid d) (hbv : b.valid) (hin : b.inBox d)
+theorem verifyLeaf_sound (b : Box4) (d : JointDist) (hv : jdValid d) (hbv : b.valid) (hin : b.inBox d)
     (Tnum Tden : Nat) (tgt : Int)
     (htgt : zLe (zOfNat (Tnum * S_nat)) (zMul (zOfNat Tden) (toZ tgt)))
     (l0 l1 l2 l3 l4 l5 : Nat) (m0 m1 m2 m3 : Int)
@@ -6021,10 +6021,10 @@ private theorem verifyLeaf_sound (b : Box4) (d : JointDist) (hv : jdValid d) (hb
 
 /-! ### Box Bisection Cover, Symmetry Pruning & Tree Soundness -/
 
-private theorem zLe_add_r (c : Z) {a b : Z} (h : zLe a b) : zLe (zAdd a c) (zAdd b c) :=
+theorem zLe_add_r (c : Z) {a b : Z} (h : zLe a b) : zLe (zAdd a c) (zAdd b c) :=
   zLe_add h (zLe_refl c)
 
-private theorem zLt_of_le_of_lt {a b c : Z} (h1 : zLe a b) (h2 : zLt b c) : zLt a c := by
+theorem zLt_of_le_of_lt {a b c : Z} (h1 : zLe a b) (h2 : zLt b c) : zLt a c := by
   dsimp [zLe, zLt] at h1 h2 ⊢
   have hm := Nat.add_lt_add_of_le_of_lt h1 h2
   have hL' : (a.1 + b.2) + (b.1 + c.2) = (a.1 + c.2) + (b.2 + b.1) := by
@@ -6035,7 +6035,7 @@ private theorem zLt_of_le_of_lt {a b c : Z} (h1 : zLe a b) (h2 : zLt b c) : zLt 
   rw [hL', hR'] at hm
   exact Nat.lt_of_add_lt_add_right hm
 
-private theorem zLt_of_lt_of_le {a b c : Z} (h1 : zLt a b) (h2 : zLe b c) : zLt a c := by
+theorem zLt_of_lt_of_le {a b c : Z} (h1 : zLt a b) (h2 : zLe b c) : zLt a c := by
   dsimp [zLe, zLt] at h1 h2 ⊢
   have hm := Nat.add_lt_add_of_lt_of_le h1 h2
   have hL' : (a.1 + b.2) + (b.1 + c.2) = (a.1 + c.2) + (b.2 + b.1) := by
@@ -6147,7 +6147,7 @@ theorem box_cover_sp3 (b : Box4) (d : JointDist) (hbv : b.valid) (hin : b.inBox 
   | inl hl => exact Or.inl ⟨hin.1, hin.2.1, hin.2.2.1, hl⟩
   | inr hr' => exact Or.inr ⟨hin.1, hin.2.1, hin.2.2.1, hr'⟩
 
-private theorem sym_prune_sound (b : Box4) (d : JointDist) (hv : jdValid d) (hin : b.inBox d)
+theorem sym_prune_sound (b : Box4) (d : JointDist) (hv : jdValid d) (hin : b.inBox d)
     (hs01 : jdS0 d ≤ jdS1 d) (hsum : jdS0 d + jdS1 d ≤ 2 * d.D)
     (hok : (iLt ((b.c1 + b.r1) + (b.c3 + b.r3)) ((b.c0 - b.r0) + (b.c2 - b.r2)) ||
             iLt (2 * S) ((b.c0 - b.r0) + (b.c2 - b.r2) + (b.c1 - b.r1) + (b.c3 - b.r3))) = true) :

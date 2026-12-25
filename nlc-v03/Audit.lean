@@ -9,6 +9,13 @@ import Track1RandomPareto
 import Track1RandomLowerBound
 import Track1LowerBoundCert
 import Track1GammaPhase
+import Track1ExactLowerBound
+import Track1ExactCert1
+import Track1ExactCert2
+import Track1ExactCert3
+import Track1ExactCert4
+import Track1ExactCert5
+import Track1ExactCert
 
 #print axioms T4v3.sound
 #print axioms T4v3.safety
@@ -83,3 +90,23 @@ import Track1GammaPhase
 #print axioms Track1GammaPhase.rand_gamma_ge_half_univ_eliminated
 #print axioms Track1GammaPhase.rand_shatters_det_quarter_wall
 #print axioms Track1GammaPhase.rand_gamma_lt_half_all_three_routes_active
+
+#print axioms Track1ExactLowerBound.cycleCostGe2Sqrt3Sub1_of_rat
+#print axioms Track1ExactLowerBound.hasCycleGe2Sqrt3Sub1_of_exact_rat
+#print axioms Track1ExactLowerBound.reduce_exact_to_fundamental_domain
+#print axioms Track1ExactLowerBound.jd_dz_abs_le_p1
+#print axioms Track1ExactLowerBound.jd_dz_abs_le_p0
+#print axioms Track1ExactLowerBound.polyPosOnBox_sound
+#print axioms Track1ExactLowerBound.local_box_exact_sound
+#print axioms Track1ExactLowerBound.verifyLeafTm2_sound
+#print axioms Track1ExactLowerBound.verifyExactTree_sound
+#print axioms Track1ExactLowerBound.verifyExactTree_global_sound
+
+#print axioms Track1ExactCert1.cover_part1
+#print axioms Track1ExactCert2.cover_part2
+#print axioms Track1ExactCert3.cover_part3
+#print axioms Track1ExactCert4.cover_part4
+#print axioms Track1ExactCert5.cover_part5
+
+#print axioms Track1ExactCert.tier3_exact_2sqrt3_minus_1_lower_bound
+#print axioms Track1ExactCert.tier3_exact_pareto_sandwich

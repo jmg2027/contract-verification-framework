@@ -27,7 +27,7 @@ strip_comments() {
   ' "$1"
 }
 
-for f in T4v3Cert.lean MultiReqMacOS.lean QuotaCooldownPlant.lean SlidingWindowU3.lean MailboxFencing.lean SpecBisim.lean Track3ClosedLoop.lean Track1RandomPareto.lean Track1RandomLowerBound.lean Track1LowerBoundCert.lean Track1GammaPhase.lean Audit.lean; do
+for f in T4v3Cert.lean MultiReqMacOS.lean QuotaCooldownPlant.lean SlidingWindowU3.lean MailboxFencing.lean SpecBisim.lean Track3ClosedLoop.lean Track1RandomPareto.lean Track1RandomLowerBound.lean Track1LowerBoundCert.lean Track1GammaPhase.lean Track1ExactLowerBound.lean Track1ExactCert1.lean Track1ExactCert2.lean Track1ExactCert3.lean Track1ExactCert4.lean Track1ExactCert5.lean Track1ExactCert.lean Audit.lean; do
   if strip_comments "$SRC/$f" | grep -En '\b(sorry|admit|axiom|native_decide|unsafe|implemented_by|extern)\b' >/dev/null 2>&1; then
     echo "FAIL: forbidden token found in $f"
     exit 1
@@ -42,22 +42,32 @@ run_version() {
   trap 'rm -rf "$tmp"' EXIT
 
   # 2. Clean build with -DwarningAsError=true
-  for m in T4v3Cert MultiReqMacOS QuotaCooldownPlant SlidingWindowU3 MailboxFencing SpecBisim Track3ClosedLoop Track1RandomPareto Track1RandomLowerBound Track1LowerBoundCert Track1GammaPhase; do
+  for m in T4v3Cert MultiReqMacOS QuotaCooldownPlant SlidingWindowU3 MailboxFencing SpecBisim Track3ClosedLoop Track1RandomPareto Track1RandomLowerBound Track1LowerBoundCert Track1GammaPhase Track1ExactLowerBound; do
     LEAN_PATH="$tmp" "$lean_bin" -DwarningAsError=true -o "$tmp/${m}.olean" "$SRC/${m}.lean"
   done
+  # Parallel build of independent exact 2√3 - 1 certificate partitions (5 parts)
+  part_pids=""
+  for m in Track1ExactCert1 Track1ExactCert2 Track1ExactCert3 Track1ExactCert4 Track1ExactCert5; do
+    LEAN_PATH="$tmp" "$lean_bin" -DwarningAsError=true -o "$tmp/${m}.olean" "$SRC/${m}.lean" &
+    part_pids="$part_pids $!"
+  done
+  for p in $part_pids; do
+    wait "$p"
+  done
+  LEAN_PATH="$tmp" "$lean_bin" -DwarningAsError=true -o "$tmp/Track1ExactCert.olean" "$SRC/Track1ExactCert.lean"
 
-  # 3. Axiom audit: all 63 public theorems must have 0 axioms
+  # 3. Axiom audit: all 80 public theorems must have 0 axioms
   audit_out="$tmp/audit.txt"
   LEAN_PATH="$tmp" "$lean_bin" "$SRC/Audit.lean" > "$audit_out"
   total="$(wc -l < "$audit_out" | tr -d ' ')"
   zero_ax="$(grep -c 'does not depend on any axioms$' "$audit_out" || true)"
-  if [ "$total" != "63" ] || [ "$zero_ax" != "63" ]; then
-    echo "FAIL ($ver): expected 63/63 zero-axiom theorems, got $zero_ax/$total"
+  if [ "$total" != "80" ] || [ "$zero_ax" != "80" ]; then
+    echo "FAIL ($ver): expected 80/80 zero-axiom theorems, got $zero_ax/$total"
     cat "$audit_out"
     rm -rf "$tmp"
     exit 1
   fi
-  echo "[OK] Lean $ver: 11 modules clean (0 warnings), 63/63 public theorems 0 axioms"
+  echo "[OK] Lean $ver: 18 modules clean (0 warnings), 80/80 public theorems 0 axioms"
 
   # 4. Mechanical Lean <-> Rust Bisimulation Truth-Table Cross-Check (`lean --run SpecBisim.lean`)
   bisim_out="$(LEAN_PATH="$tmp" "$lean_bin" --run "$SRC/SpecBisim.lean")"
@@ -77,7 +87,7 @@ TRANSITIONS=0,1,0,0,0,0,0,1,0,1,0,0,0,1,0,0,0,0,0,0,0,0,0,0,0"
   fi
   echo "[OK] Lean $ver: SpecBisim truth table matches nlc-core (5 recovery + 25 transition entries)"
 
-  # 5. Semantic negative mutation tests (13 mutations; EVERY ONE preserves syntax/arity and must fail proof!)
+  # 5. Semantic negative mutation tests (15 mutations; EVERY ONE preserves syntax/arity and must fail proof!)
   # M1: Mutate Schema C upper bound 26177 -> 26176 (below exact 26176.47)
   sed 's/high    := 26177/high    := 26176/' "$SRC/MultiReqMacOS.lean" > "$tmp/M1.lean"
   if LEAN_PATH="$tmp" "$lean_bin" "$tmp/M1.lean" >/dev/null 2>&1; then
@@ -156,7 +166,19 @@ TRANSITIONS=0,1,0,0,0,0,0,1,0,1,0,0,0,1,0,0,0,0,0,0,0,0,0,0,0"
     echo "FAIL ($ver): M13 mutation unexpectedly passed"; rm -rf "$tmp"; exit 1
   fi
 
-  echo "[OK] Lean $ver: 13/13 semantic negative mutations rejected"
+  # M14: Mutate Track1ExactLowerBound EXACT_TNUM 3027889 -> 3027888 (0.00000081 below exact 2√3 - 1!)
+  sed 's/def EXACT_TNUM : Nat := 3027889/def EXACT_TNUM : Nat := 3027888/' "$SRC/Track1ExactLowerBound.lean" > "$tmp/M14.lean"
+  if LEAN_PATH="$tmp" "$lean_bin" "$tmp/M14.lean" >/dev/null 2>&1; then
+    echo "FAIL ($ver): M14 mutation unexpectedly passed"; rm -rf "$tmp"; exit 1
+  fi
+
+  # M15: Mutate Track1ExactCert2 TM2 leaf Fréchet–Hoeffding sign flag `false true` -> `true false`
+  sed 's/(.tm2 1 0 0 0 false true)/(.tm2 1 0 0 0 true false)/' "$SRC/Track1ExactCert2.lean" > "$tmp/M15.lean"
+  if LEAN_PATH="$tmp" "$lean_bin" "$tmp/M15.lean" >/dev/null 2>&1; then
+    echo "FAIL ($ver): M15 mutation unexpectedly passed"; rm -rf "$tmp"; exit 1
+  fi
+
+  echo "[OK] Lean $ver: 15/15 semantic negative mutations rejected"
   rm -rf "$tmp"
   trap - EXIT
 }
