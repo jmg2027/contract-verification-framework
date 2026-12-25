@@ -118,7 +118,7 @@ flowchart TD
 
 ## 5. Layer 4: 실운영 시스템 감사 사례 (익명화)
 
-도출된 $\mathcal{G}_{\mathrm{macOS}}$ · 6대 물리 규약 · $\mathcal{G}_{\mathrm{mailbox}}$를 기존 테스트·린트를 통과하던 2개의 실운영 시스템에 읽기 전용 대조한 결과 **실전 결함 12건(Critical 5건)**이 적발됐다:
+도출된 $\mathcal{G}_{\mathrm{macOS}}$ · 6대 물리 경계 · $\mathcal{G}_{\mathrm{mailbox}}$를 기존 테스트·린트를 통과하던 2개의 실운영 시스템에 읽기 전용 대조한 결과 **실전 결함 12건(Critical 5건 · High 4건 · Med/Low 3건)**이 적발됐다:
 
 | 익명화 대상 | 심각도 | 적발된 실전 결함 & 위반 계약 |
 | :--- | :---: | :--- |
@@ -130,7 +130,7 @@ flowchart TD
 | **파일 기반 비동기 워커 메일박스** (4건) | Critical | 단조 펜싱 부재 + `rename()` 덮어쓰기 → **이미 아카이브된 이전 패킷의 영수증이 후속 작업 결과로 덮어씌워진 실운영 흔적 디스크 포착** |
 | | Critical | 만료 패킷이 `inbox/`에 방치되어 반복 기상·실행 루프 유발 |
 | | High (1) | 발행·아카이브·원격 파일 쓰기 경로의 부모 디렉터리 `fsync` 누락 |
-| | Med/High (1) | 아카이브 중복 검사에서 `*.expired.yaml` 미인식(만료 격리 배포 시 동일 ID 중복 재발행 함정) |
+| | Med (1) | 아카이브 중복 검사에서 `*.expired.yaml` 미인식(만료 격리 배포 시 $C \le 1$ 위반 중복 재발행 함정) |
 
 또한 실전 배포 시 반드시 묶어야 할 3가지 결합 제약(① `fullfsync=ON` 적용 시 쓰기 락 41–66배 증가 → `BEGIN IMMEDIATE` + 재시도 동시 배포 필수, ② XNU `POSIX_SPAWN_SETSID`는 `file_actions` 이후 실행 → PTY CTTY용 `ioctl(TIOCSCTTY)` 명시 호출, ③ `*.expired.yaml` 격리 시 아카이브 중복 검사 동시 패치)까지 도출됐다.
 
@@ -139,4 +139,4 @@ flowchart TD
 ## 6. 잔여 TCB, 재현성, 그리고 결론
 
 - **잔여 TCB (투명한 경계 분리)**: 순수 결정 코어(`nlc-core`)는 `SpecBisim` + Kani로 Lean 명세와 전수 동치가 닫혔으나, 초박형 `unsafe` 시스콜 셸(`sys.rs`, `strict_vfs.rs`)과 SQLite C 엔진 자체는 전체 AST 정제 대신 12종 결함 주입으로 검증된다. 또한 실제 하드웨어 강제 전원 차단(SSD 컨트롤러의 `F_FULLFSYNC` 준수)과 `ProdLedger`의 단일 호스트 단조 시계 전제는 잔여 물리 TCB다.
-- **독립 재현**: 저장소 루트에서 `./nlc-v02/verify.sh` (18/18 0공리, 6/6 오류 주입), `./nlc-v03/verify.sh` (동반 Paper 1의 1비트 Moore 하한 스위트 44정리·`M9–M11, M13–M15`와 본 논문 Layer 3의 36정리·`M1–M8, M12`·`SpecBisim`을 합친 공용 스위트 80/80 0공리, 15/15 오류 주입, Lean 4.16.0 & 4.33.1), `(cd ref-impl && cargo test && cargo kani -p nlc-core)`로 전 계층을 그대로 재현할 수 있다.
+- **독립 재현**: 저장소 루트에서 `./nlc-v02/verify.sh` (18/18 0공리, 6/6 오류 주입), `./nlc-v03/verify.sh` (본 논문 Layer 3의 5개 모듈 34정리 + `SpecBisim` 2정리 = 총 36정리 · 9변이 `M1–M8, M12`와 동반 Paper 1의 44정리 · 6변이 `M9–M11, M13–M15`를 합친 공용 스위트 80/80 0공리, 15/15 오류 주입, Lean 4.16.0 & 4.33.1), `(cd ref-impl && cargo test && cargo kani -p nlc-core)`로 전 계층을 그대로 재현할 수 있다.

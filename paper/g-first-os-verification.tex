@@ -135,10 +135,11 @@ Table~\ref{tab:nlcv02} summarizes the 18 zero-axiom theorems verified in \code{n
 
 \begin{table}[t]
 \centering
-\small
+\footnotesize
+\setlength{\tabcolsep}{4pt}
 \caption{Zero-axiom theorems in \code{nlc-v02/} (18/18 zero axioms, 6/6 mutations rejected on Lean~4.16.0 \& 4.33.1).}
 \label{tab:nlcv02}
-\begin{tabular}{@{}llp{6.5cm}@{}}
+\begin{tabular}{@{}llp{6.4cm}@{}}
 \toprule
 \textbf{Module} & \textbf{Key Theorems} & \textbf{Deduced Architectural Mandate} \\
 \midrule
@@ -156,7 +157,8 @@ Table~\ref{tab:nlcv02} summarizes the 18 zero-axiom theorems verified in \code{n
 & \code{receipt\_fsync\_survives\_any\_reboot}, & \\
 & \code{global\_deadlock\_free}, & \\
 & \code{host\_only\_crash\_never\_quarantines}, & \\
-& \code{schemaA\_unsafe}, \code{schemaB\_prespawn\_alias} & \\
+& \code{schemaA\_unsafe}, & \\
+& \code{schemaB\_prespawn\_alias} & \\
 \midrule
 \code{CostCrossover} & \code{nominal\_crossover\_iff}, & Comparing 3-state B ($2c_{\mathrm{fsync}}$) vs.\ 4-state C ($2c_{\mathrm{fsync}} + c_{\mathrm{cache}}$) cancels $2c_{\mathrm{fsync}}$ identically; extra cost is only $1\,c_{\mathrm{cache}}$ ($\sim 93\,\mu\mathrm{s}$). \\
 (3 theorems) & \code{zero\_nominal\_bwc\_crossover\_iff}, & \\
@@ -274,7 +276,7 @@ Crucially, file-based mailboxes lack a live fencing server, and POSIX \code{rena
 \section{Layer 4: Live Production System Audit Case Study (Anonymized)}
 \label{sec:audit}
 
-To test whether our deduced contracts uncover real defects beyond toy models, we performed a read-only audit of two live production systems (both passing existing unit tests and strict lints) against $\Gmac$, our 6 physical rules, and $\Gbox$. The audit uncovered \textbf{12 real defects (5 Critical, 4 High, 3 Med/Low)}, summarized in Table~\ref{tab:audit}.
+To test whether our deduced contracts uncover real defects beyond toy models, we performed a read-only audit of two live production systems (both passing existing unit tests and strict lints) against $\Gmac$, our 6 physical boundaries, and $\Gbox$. The audit uncovered \textbf{12 real defects (5 Critical, 4 High, 3 Med/Low)}, summarized in Table~\ref{tab:audit}.
 
 \begin{table}[t]
 \centering
@@ -294,7 +296,7 @@ supervisor & Critical & All 8 SQLite WAL DBs ran \code{synchronous=NORMAL}, \cod
 File-based async & Critical & No monotonic fencing token + \code{rename()} overwrite $\to$ \textbf{live archived receipt overwritten on disk} ($\Gbox$) \\
 worker mailbox & Critical & Expired packets left in \code{inbox/}, causing repeated wake/execution loops ($\Gbox$) \\
 (4 defects total) & High (1) & Missing parent-dir \code{fsync} on dispatch/archive/remote file writes \\
-& Med/High (1) & Archive dedup ignored \code{*.expired.yaml} (duplicate-reissue trap on \code{U3}) \\
+& Med (1) & Archive dedup ignored \code{*.expired.yaml} (duplicate-reissue trap violating $C \le 1$) \\
 \bottomrule
 \end{tabular}
 \end{table}
@@ -313,7 +315,7 @@ Our distinct contribution is the \emph{bidirectional closed loop}: deducing asym
 We transparently isolate what remains outside our mechanical proof: (1)~while \code{nlc-core} has exhaustive Lean$\leftrightarrow$Rust transition bisimulation (\code{SpecBisim} + Kani), the thin \code{unsafe} syscall wrappers (\code{sys.rs}, \code{strict\_vfs.rs}) and SQLite's C engine are validated by 12 fault-injection tests rather than full C/Rust AST refinement; (2)~real hardware power-cut testing (verifying SSD controller compliance with \code{F\_FULLFSYNC}) remains physical TCB; and (3)~\code{ProdLedger} assumes a single-host monotonic clock.
 
 \paragraph{Reproducibility.}
-The complete Lean~4 artifacts and Rust/Kani reference implementation are publicly reproducible from the repository root: \code{nlc-v02/verify.sh} (18/18 zero-axiom theorems, 6/6 negative mutations on both Lean~4.16.0 and Lean~4.33.1), \code{nlc-v03/verify.sh} (which verifies the shared repository suite of 80/80 zero-axiom theorems and 15/15 semantic mutations across both Lean versions---comprising the 36 theorems and 9 mutations \code{M1}--\code{M8}, \code{M12} plus \code{SpecBisim} from Layer~3 of this paper, alongside 44 theorems and 6 mutations \code{M9}--\code{M11}, \code{M13}--\code{M15} from our companion 1-bit Moore lower-bound study), and \code{ref-impl/} (\code{cargo test}, \code{cargo kani -p nlc-core}, and APFS \code{bench}).
+The complete Lean~4 artifacts and Rust/Kani reference implementation are publicly reproducible from the repository root: \code{nlc-v02/verify.sh} (18/18 zero-axiom theorems, 6/6 negative mutations on both Lean~4.16.0 and Lean~4.33.1), \code{nlc-v03/verify.sh} (which verifies the shared repository suite of 80/80 zero-axiom theorems and 15/15 semantic mutations across both Lean versions---comprising the 34 theorems across the five Layer~3 modules plus 2 theorems in \code{SpecBisim} (36 total, with 9 mutations \code{M1}--\code{M8}, \code{M12}) from this paper, alongside 44 theorems and 6 mutations \code{M9}--\code{M11}, \code{M13}--\code{M15} from our companion 1-bit Moore lower-bound study), and \code{ref-impl/} (\code{cargo test}, \code{cargo kani -p nlc-core}, and APFS \code{bench}).
 
 \bibliographystyle{plain}
 \bibliography{references-sys}
