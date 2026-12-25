@@ -1,5 +1,5 @@
 # Contract Verification Framework — 종합 기술 및 리뷰 리포트
-*(Standalone Zero-Context Review Package · v1.4 Public Edition · 2026-12-25)*
+*(Standalone Zero-Context Review Package · v1.5 Public Edition · 2026-12-25)*
 
 > **이 문서의 목적**: 이전 배경 맥락이 전혀 없는 **제3자 리뷰어(형식 검증·OS/분산 시스템·Rust·하드웨어 검증 전문가)**가 이 단일 문서와 저장소 소스만으로 원래 문제의식부터 형식 증명(`RollingMemory_v2` · `nlc-v02` · `nlc-v03`), Rust/Kani 참조 구현 및 macOS APFS 실측(`ref-impl`), 실운영 시스템 감사 사례까지의 전 과정을 비판적으로 검토하고 재현할 수 있도록 작성한 공개 정본입니다.
 >
@@ -19,7 +19,7 @@ flowchart TD
     L0["Layer 0 · 원형 이론 (RollingMemory_v2)\n제한 기억 제어기 · T4.certify · NL2Contract v0.1\nLean 4 공개 정리 386개 · 공리 0"]
     L1["Layer 1 · G-first 단일 요청 OS 복구 (nlc-v02)\nmacOS 공식 계약 연역 · U4 보고 진행성 · Lock-Before-Read\n비대칭 F_FULLFSYNC · Split-Brain 금지 · 전칭 복구\nLean 4 공개 정리 18개 · 공리 0 · 오류 주입 6/6"]
     L2["Layer 2 · Rust/Kani 참조 구현 & macOS APFS 실측 (ref-impl)\nnlc-core (Kani 6/6 · cover 21/21 · SpecBisim) + nlc-macos-ref\n번들 SQLite 3.54.1 · strict_vfs(폴백 0) · tree.lock · 12종 결함 주입 15/15\n실측 APFS c_fsync/c_cache ≈ 41~66배 · 물리 경계 8종 봉인"]
-    L3["Layer 3 · 다중 요청·닫힌 루프·확률 파레토 통합 이론 (nlc-v03)\nT4v3 (ε-slack + Dual + α-BWC) · SpecBisim · Track 3 닫힌 루프 · Track 1 W=3 자원 분리\nAPFS(갭 ≤ 71 µs) & 쿼터(1비트 28% 절감) · U3 · POSIX link() · 3층 W ≤ 2.4756\nLean 4 공개 정리 43개 · 공리 0 · 의미론적 오류 주입 10/10"]
+    L3["Layer 3 · 다중 요청·닫힌 루프·확률 파레토 샌드위치 이론 (nlc-v03)\nT4v3 (ε-slack + Dual + α-BWC) · SpecBisim · Track 3 닫힌 루프 · Track 1 12/5 ≤ W* ≤ 557/225\nAPFS(갭 ≤ 71 µs) & 쿼터(1비트 28% 절감) · U3 · POSIX link() · 6-사이클 아핀 B&B 인증\nLean 4 공개 정리 54개 · 공리 0 · 의미론적 오류 주입 11/11"]
     L4["Layer 4 · 실전 운영 코드 감사 사례 (익명화)\n로컬 Rust 데몬 8건 (Critical 3) + 파일 기반 비동기 워커 4건 (Critical 2)\n실운영 아카이브 영수증 덮어쓰기 사고 흔적 포착"]
 
     L0 --> L1
@@ -37,7 +37,7 @@ flowchart TD
 | **Layer 0** | [RollingMemory_v2/](RollingMemory_v2/) | 70 Lean 모듈 | Lean 4.16.0 & 4.33.1 **386/386 공리 0**, 오류 주입 12/12 | 원형 이론 정본 |
 | **Layer 1** | [nlc-v02/](nlc-v02/) | 2,373줄 (3 Lean 모듈) | Lean 4.16.0 & 4.33.1 **18/18 공리 0**, 오류 주입 6/6 | 외부 리뷰 4대 지적 반영 후 동결 |
 | **Layer 2** | [ref-impl/](ref-impl/) | ~3,450줄 (2 Rust 크레이트) | `clippy -D warnings` 0, 정적 감사 0건, **Kani 6/6 (21/21 cover, Lean↔Rust 전수 동치 포함)**, 12종 결함 주입 15/15 병렬 스트레스(180/180) PASS | 커스텀 `"nlc_strict_fullfsync"` VFS(폴백 차단) + `tree.lock` 고아 손자 감지기 + `Drop` 전용 close + 부모 디렉터리 `F_FULLFSYNC` |
-| **Layer 3** | [nlc-v03/](nlc-v03/) | 8 Lean 모듈 | Lean 4.16.0 & 4.33.1 **43/43 공리 0**, `SpecBisim` 교차 검증 PASS, 의미론적 오류 주입 10/10 | `Track1RandomPareto` 2층 `W=3` 불가 vs 3층 `W≤2.4756` 돌파 + `Track3ClosedLoop` 16규칙 + POSIX `link()` 묘비 |
+| **Layer 3** | [nlc-v03/](nlc-v03/) | 10 Lean 모듈 | Lean 4.16.0 & 4.33.1 **54/54 공리 0**, `SpecBisim` 교차 검증 PASS, 의미론적 오류 주입 11/11 | `Track1RandomLowerBound` + `Track1LowerBoundCert` 전역 비볼록 하한 `12/5 ≤ W* ≤ 557/225` + `Track1RandomPareto` + `Track3ClosedLoop` + POSIX `link()` 묘비 |
 | **Layer 4** | 본 리포트 §6 | 익명화 사례 연구 | 로컬 Rust 데몬 **8건(Critical 3)** + 파일박스 비동기 워커 **4건(Critical 2)** 확인 | `otool -L` 바이너리 검사 및 디스크 포렌식 증거 기반 |
 
 ### 0.5 기호·약어 정의 박스 (Zero-Context 독해용)
@@ -164,7 +164,7 @@ flowchart TD
 
 ---
 
-## 5. Layer 3: 다중 요청·닫힌 루프·확률 파레토 통합 이론 ([nlc-v03/](nlc-v03/), 43개 정리 · 공리 0)
+## 5. Layer 3: 다중 요청·닫힌 루프·확률 파레토 통합 이론 ([nlc-v03/](nlc-v03/), 54개 정리 · 공리 0)
 
 1. **`T4v3` 범용 Primal($\epsilon$-slack) + 전역 Dual + $\alpha$-BWC 검증기 — [T4v3Cert.lean](nlc-v03/T4v3Cert.lean) (10개 정리)**:
    - `low ≤ high` $\epsilon$-slack 구간으로 13자리 분모 폭발 없이 `scale = 1` 정수 증명서 지원.
@@ -210,9 +210,14 @@ flowchart TD
      - **$\gamma \le 1/3$** (본전 적중률 $\ge 66.7\%$ 요구): 2비트 Moore의 평시 최대 적중률(`2/3`)로도 본전을 못 뽑아 **1비트 기억의 효용이 0 → 범용 경로 단일 통일이 절대 최적**.
      - **$\gamma \ge 1/2$** (본전 적중률 $\le 50\%$ 요구): 확률 제어기에서는 50:50 전용 선택이 범용보다 싸므로 **범용 폴백이 퇴출되고 전용 2개 + 1비트 기억만으로 최적**(`1, 3, 5` 공식의 단순 선형 스케일링; 단, 단일 요청 하드 데드라인/분산 0 제약 시 범용 예외 생존).
      - **$1/3 < \gamma < 1/2$** (본전 적중률 `50% ~ 66.7%`): **전용 2개 + 범용 폴백 1개 + 1비트 기억이 모두 활성인 유일한 트레이드오프 구간**.
-   - **$\mathbb{Q}(\sqrt{3})$ 완전 등화기 $w^*$ & 비볼록 쌍대 갭 *(수치 발견 · 미증명 하한 과제)***:
-     - 정확한 5표 가중치 $w_1=\frac{\sqrt{3}-1}{2}$, $w_3=\frac{9-5\sqrt{3}}{2}$, $w_5=\frac{3\sqrt{3}-5}{2}$, $w_2=1-\frac{1}{\sqrt{3}}-w_3$, $w_4=\frac{3-\sqrt{3}}{6}-w_5$로 만든 $w^*$는 길이 1~8의 모든 71개 비순환 주기열에서 `min = max = 2.4641016151` (`= 2√3 - 1`)로 완전 일치하는 **보편 등화기**이며, 64-simplex 내 256개 꼭짓점 방향 + 10,000회 무작위 섭동에서 단 1건의 개선도 없는 엄격한 국소 극솟값이다.
-     - 반면 적대적 입력 혼합 $\mu$와의 열생성(Double Oracle) 제로섬 게임은 **`sup_μ inf_{3층} E_μ ≈ 2.4402`** (`gap = 1e-4`)에서 수렴해 **`2.4402`와 `2.4641` 사이의 `0.024` 비볼록 쌍대 갭**을 드러낸다(시간 0 고정 혼합 대비 매 스텝 i.i.d. 1비트 제약의 차이). 따라서 `W_obliv ≥ 2√3 - 1` 전역 하한은 단일 입력 분포 평균이 아닌 비선형 다중-사이클 대수 하한으로만 닫을 수 있다.
+9. **Track 1 3층 $\Delta^{63}$ 전역 비볼록 하한 & 파레토 샌드위치 — [Track1RandomLowerBound.lean](nlc-v03/Track1RandomLowerBound.lean) & [Track1LowerBoundCert.lean](nlc-v03/Track1LowerBoundCert.lean) (11개 정리 · 공리 0 · `M11` 변조 거부)**:
+   - **기계적 Lean 4 0공리 증명 (양 버전 4.16.0 & 4.33.1, `native_decide` 0건)**:
+     - 4차원 중심-반지름 고정소수점 아핀 산술(`SAa`: 덧셈·뺄셈·곱셈·정확 2차 나머지 역수 `invPos` · 나눗셈 `divPos` 전부 0공리 건전성 증명), 64개 순수 Moore 표의 20-체크 라그랑주 쌍대(`check20_sound`), 상태/입력 반전 대칭 축소(`reduce_to_fundamental_domain`), 6-사이클 누적 귀납 검증기(`verifyTree_sound`, `verifyTree_global_sound`) 구축(9개 공개 정리).
+     - 1,277개 리프(58개 독립 `rfl` 청크, 114 KB) 인증서로 **임의의 유효 3층 분포 `d ∈ Δ⁶³`**에 대해 **`tier3_obliv_lower_bound`**: 6개 정본 주기열 $\Sigma_6 = \{0^*, 1^*, (01)^*, (001)^*, (011)^*, (0011)^*\}$ 중 최소 하나에서 정상상태 비용 **$\ge 12/5 = 2.40$** 증명(`M11`: `TARGET_SCALED`를 `2.50`으로 변조 시 거부).
+     - **`tier3_pareto_sandwich`**: `tier3_obliv_lower_bound`와 `tier3_near_sqrt3_oblivious_w_breaks_3`를 결합해 **전역 0공리 파레토 샌드위치 $\frac{12}{5} = 2.40 \le W_{\text{obliv}}^* \le \frac{557}{225} \approx 2.4756$** (폭 `0.0756`)을 단일 정리로 봉인.
+   - **해석적·정밀 정수(`i128`) 보완 결과 *(Lean 커널 외부 검증)***:
+     - **정확 $\mathcal{P}_8$ 다면체 & $\mathbb{Q}(\sqrt{3})$ KKT 정류성**: $w^*$의 6개 활성 주기열 $\Sigma_6$ 기울기 볼록포가 $\mathcal{P}_8$의 법선 원뿔과 정확히 만나는 해석적 KKT 승수가 존재하며, 동일 6-사이클 정밀 `i128` Rust B&B 검증기는 $\Delta^{63}$ 전체에서 **`W_obliv ≥ 2.46409+`**(추정 극값 $2\sqrt{3}-1 \approx 2.4641016$의 `0.0004%` 이내)를 닫음.
+     - **선행연구 문헌 위치**: (1) 전이 직후 상태 $q'$ 출력 병목(Hellman–Cover 1970 / Feder–Merhav–Gutman 1992의 일반화), (2) 불완전 기억 행동전략의 Kuhn 정리 붕괴 및 `0.024` 비볼록 쌍대 갭(Piccione–Rubinstein 1997 / Tewolde et al. 2023–2024), (3) 음의 기울기 아핀 신념 사상에서의 비-Sturmian `0011` 주기 활성화(Bousch 2000 / Jenkinson 2006·2019), (4) Lean 4 반사 구간/아핀 B&B 인증 파이프라인(LeanCert / Thomson 문제 형식화 계보).
 
 ---
 
@@ -241,9 +246,9 @@ flowchart TD
    - 런타임 `"nlc_strict_fullfsync"` VFS 래퍼(조용한 `fsync()` 폴백 차단)와 2차 `tree.lock` 고아 손자 감지기(`OrphanGrandchildRunning`)는 `ref-impl` v1.3에서 구현·결함 주입 검증을 마쳤다. 잔여 물리 TCB는 실제 하드웨어 강제 전원 차단 시험(SSD/APFS 컨트롤러의 `F_FULLFSYNC` 준수)이다.
 3. **`SlidingWindowU3`의 비동기 완료 역전 & 단조 TTL + 배압 확장**:
    - 현재 `SlidingWindowU3.lean`은 순시 도착 + 리프레시 FIFO(LRU) 모델이다. 실전 다중 요청 원장용 "활성/격리 행 비퇴거 분리 + 종결 행 단조 TTL & `K_max` Fail-Closed 배압" 정식화는 후속 과제다.
-4. **남은 순수 이론 과제 (`RollingMemory_v2` 계승 — Open Problem #2)**:
-   - Track 3 닫힌 루프 한계(`Track3ClosedLoop.lean`)와 Track 1 `W = 3` 경계 자원 분리(`Track1RandomPareto.lean`: 2층 불가 `W ≥ 3` vs 3층 `W_obliv ≤ 557/225 ≈ 2.4756`)가 모두 공리 0으로 닫혔다.
-   - 마지막 미해결 순수 이론 문제는 **3층 64-simplex 전체에서 전역 최악 바닥 $\inf_{w \in \Delta^{63}} W_{\text{obliv}}(w)$이 정확히 $2\sqrt{3} - 1 \approx 2.4641$인지 증명(또는 반례 발견)**하는 것이다(현재 증명 샌드위치: `7/3 ≈ 2.3333 ≤ inf W ≤ 557/225 ≈ 2.4756`, 수치 선형 쌍대 `2.4402` vs 등화기 `2.4641` 사이 `0.024` 비볼록 쌍대 갭 존재).
+4. **남은 순수 이론 과제 (`RollingMemory_v2` 계승 — Open Problem #2 정확한 무리수 극값 마감)**:
+   - Track 3 닫힌 루프 한계(`Track3ClosedLoop.lean`), Track 1 `W = 3` 경계 자원 분리(`Track1RandomPareto.lean`), 그리고 3층 $\Delta^{63}$ 전역 비볼록 하한 & 파레토 샌드위치(`Track1RandomLowerBound.lean` · `Track1LowerBoundCert.lean`: **`12/5 = 2.40 ≤ W_obliv* ≤ 557/225 ≈ 2.4756`**, 0공리 Lean 4; Rust 정밀 `i128` B&B는 `2.46409+`까지 도달)까지 기계적으로 닫혔다.
+   - 마지막 미해결 순수 이론 정제는 Lean 4 커널 내부에서 잔여 `0.0641` 갭을 완전히 닫아 **정확한 무리수 극값 $\inf_{w \in \Delta^{63}} W_{\text{obliv}}(w) = 2\sqrt{3} - 1$**을 증명하는 것이다(등화기 $w^*$에서 여유분(slack)이 0이므로, Thomson 문제 형식화처럼 $w^*$ 근방 $B_\varepsilon$은 국소 2차/SOS 대수 부등식으로 처리하고 외부 컴팩트 영역 $\mathcal{P}_8 \setminus B_\varepsilon$만 유리수 아핀 B&B 인증서로 덮는 2단 분할이 필요).
 
 ---
 
@@ -256,7 +261,7 @@ flowchart TD
 # 1. Layer 1 (nlc-v02: Lean 4.16.0 & 4.33.1, 18/18 0공리, 6/6 오류 주입 거부)
 ./nlc-v02/verify.sh
 
-# 2. Layer 3 (nlc-v03: Lean 4.16.0 & 4.33.1, 43/43 0공리, SpecBisim 교차 검증, 10/10 의미론적 오류 주입 거부)
+# 2. Layer 3 (nlc-v03: Lean 4.16.0 & 4.33.1, 54/54 0공리, SpecBisim 교차 검증, 11/11 의미론적 오류 주입 거부)
 ./nlc-v03/verify.sh
 
 # 3. Layer 2 (ref-impl: 표준 Cargo 검증 + 12종 결함 주입 + Kani Tier 3 6/6 · 21/21 cover)
@@ -271,7 +276,7 @@ flowchart TD
 
 ## 9. 외부 리뷰어에게 던지는 구체적 질문 (Review Prompts)
 
-1. **형식 건전성**: `nlc-v02`(18개) 및 `nlc-v03`(43개, `Track3ClosedLoop` · `Track1RandomPareto` 포함)의 공개 정리 명세에 남은 공집합화(vacuity)·증명 무관성 퇴화·누락된 필수 가설이 있는가?
+1. **형식 건전성**: `nlc-v02`(18개) 및 `nlc-v03`(54개, `Track3ClosedLoop` · `Track1RandomPareto` · `Track1RandomLowerBound` · `Track1LowerBoundCert` 포함)의 공개 정리 명세에 남은 공집합화(vacuity)·증명 무관성 퇴화·누락된 필수 가설이 있는가?
 2. **OS/SQLite 잔여 경계**: 커스텀 `"nlc_strict_fullfsync"` VFS(비폴백 `F_FULLFSYNC`)와 2차 `tree.lock` 고아 손자 감지기까지 봉인한 현재 `ref-impl`에서, 실제 macOS APFS + SQLite WAL + `flock` + `posix_spawn` 조합에 남은 치명적 엣지 케이스가 있는가?
 3. **다중 요청 & 스테이징 확장 설계**: 파일박스 무서버 `link()` 묘비 프로토콜의 워커 외부 부수효과 에포크 스테이징과 `U3` 단조 TTL + `K_max` 배압 정식화 중 실운영 신뢰성 대비 우선순위는 어떻게 잡는 것이 타당한가?
 4. **학술·공학 포지셔닝**: 이 4계층 양방향 폐루프(`G-first Lean 0공리 연역 ↔ Kani/SpecBisim Rust 코어 ↔ 실전 OS 결함 주입 & 실측 ↔ 운영 코드 감사`)에서 가장 독창적이거나 보강해야 할 연결 고리는 무엇인가?

@@ -6,6 +6,8 @@ import MailboxFencing
 import SpecBisim
 import Track3ClosedLoop
 import Track1RandomPareto
+import Track1RandomLowerBound
+import Track1LowerBoundCert
 
 #print axioms T4v3.sound
 #print axioms T4v3.safety
@@ -57,3 +59,16 @@ import Track1RandomPareto
 #print axioms Track1RandomPareto.tier3_die6_nominal_and_adaptive_break_3
 #print axioms Track1RandomPareto.tier3_near_sqrt3_nominal_bound
 #print axioms Track1RandomPareto.tier3_near_sqrt3_oblivious_w_breaks_3
+
+#print axioms Track1RandomLowerBound.reduce_to_fundamental_domain
+#print axioms Track1RandomLowerBound.box_cover_sp0
+#print axioms Track1RandomLowerBound.box_cover_sp1
+#print axioms Track1RandomLowerBound.box_cover_sp2
+#print axioms Track1RandomLowerBound.box_cover_sp3
+#print axioms Track1RandomLowerBound.rootBox_valid
+#print axioms Track1RandomLowerBound.rootBox_inBox
+#print axioms Track1RandomLowerBound.verifyTree_sound
+#print axioms Track1RandomLowerBound.verifyTree_global_sound
+
+#print axioms Track1LowerBoundCert.tier3_obliv_lower_bound
+#print axioms Track1LowerBoundCert.tier3_pareto_sandwich
