@@ -56,6 +56,7 @@ flowchart TD
 - **`G3` (`posix_spawn` `CleanReject`) & `G4` (`waitpid`) 격하**: POSIX.1은 `fork+exec` 폴백을 허용하므로 `CleanReject`는 XNU 단일 시스콜 계층 공리(`posix_spawnp` 배제)이며, 호스트 크래시 시 생존 자식은 `launchd`(PID 1)로 입양되어 `waitpid`가 `ECHILD`로 실패하므로 **크래시 복구에서 `G4`를 완전 제거**하고 `G2`(`flock`) + `G1`(자식 영속 마커)만으로 전이표를 닫았다.
 
 ### 2.2 3대 정리군 (18개 0공리 정리 · 6/6 오류 주입 거부)
+`MacOSRecovery.lean`은 3가지 영속 WAL 스키마를 비교한다: **Schema A (2상태)**: `{unissued, terminal}`, **Schema B (3상태)**: `{unissued, issued, terminal}`(스폰 전 `issued` 기록 → 스폰 전/실행 중 크래시 별칭), **Schema C (4상태)**: `{unissued, intent, started, terminal}`(호스트 페이지 캐시 `intent` + 자식 `F_FULLFSYNC` `started`/`terminal`; `ref-impl`은 결정론적 `ENOENT` 거절을 `CleanFailed`로 추가 분리).
 - **[`ReportLiveness.lean`](../nlc-v02/ReportLiveness.lean) (4개 정리)**: 효과 진행성 단독(`v01_realizable_without_ea6`)은 `EA6` 없이 성립하지만, 호출자 성공 보고(`U4`) + 거짓 성공 금지(`NoFalseOk`)를 넣는 순간 `EA6`(양성 영수증)이 수학적으로 필수(`u4_impossible_without_ea6`, `u4_realizable_with_ea6`, `u4_retry_nonvacuous`).
 - **[`MacOSRecovery.lean`](../nlc-v02/MacOSRecovery.lean) (11개 정리)**:
   - WAL 선조회 후 `flock` 획득은 $C=2$ TOCTOU를 유발(`read_before_lock_toctou_unsafe`) → 2단계 Lock-Before-Read 강제.
@@ -97,7 +98,7 @@ flowchart TD
 ## 4. Layer 3: 실측치 역주입 다중 요청 이론 & 무서버 펜싱 ([`nlc-v03/`](../nlc-v03/))
 
 ### 4.1 `T4v3` ($\epsilon$-slack Primal–Dual + $\alpha$-BWC) & 두 실전 플랜트 대조
-- **[`T4v3Cert.lean`](../nlc-v03/T4v3Cert.lean) (10개 정리)**: `low ≤ high` $\epsilon$-slack 짧은 분모(`scale=1`), Lean 내부 무한 지평 $\alpha$-BWC 지배(`bwc_dominates`), 그리고 임의 메모리 타입 `M`(무한 이력 포함)에 대한 전역 Bellman/LP Dual 하한(`dual_lower_bound`, `primal_dual_gap`)을 공리 0으로 구축.
+- **[`T4v3Cert.lean`](../nlc-v03/T4v3Cert.lean) (10개 정리)**: `low ≤ high` $\epsilon$-slack 짧은 분모(`scale=1`), Lean 내부 무한 지평 $\alpha$-BWC 지배(`bwc_dominates`), 그리고 전체 세계 상태 $W$ 위의 이중 잠재함수 $V : W \to \mathbb{N}$로 임의 메모리 타입 `M`(무한 이력 및 잠재 레짐 완전 관측 포함)의 모든 적법 결정론적 정책을 하계 짓는 **완전 상태(전지적) MDP 완화 Dual 하한**(`dual_lower_bound`, `primal_dual_gap`)을 공리 0으로 구축.
 - **[`MultiReqMacOS.lean`](../nlc-v03/MultiReqMacOS.lean) (APFS 실측 플랜트 · 6개 정리 · `M1`–`M3`)**: 실측 지연(`cCache=93`, `cFsync=3784`, `cFlock=95`, `cSpawnBase=18420`, `cQuar=1000000` µs) 탑재 결과:
   - 3상태 Schema B: 명목 `[28,527, 28,528] µs` / 최악 `1,003,879 µs`;
   - 4상태 Schema C: 명목 `[26,176, 26,177] µs` / 최악 `26,364 µs` (**최악 38.1× 절감**);
@@ -123,11 +124,13 @@ flowchart TD
 | :--- | :---: | :--- |
 | **로컬 Rust 프로세스 감독 데몬** (8건) | Critical | `otool -L` 확인 결과 실배포 바이너리 전체가 Apple `/usr/lib/libsqlite3.dylib`에 링크 (`G1-boot` 위반) |
 | | Critical | 전체 8개 SQLite WAL DB가 `synchronous=NORMAL`, `fullfsync=OFF`로 운영 (`G1-boot` 위반) |
-| | Critical | 열린 WAL 커넥션 6개를 보유한 멀티스레드 데몬에서 `.pre_exec(setsid)` 호출 → `posix_spawn` 해제 및 `fork()` 강제 폴백 (`G3`/규약 #3 위반) |
-| | High (3) | `BEGIN DEFERRED` + `SQLITE_BUSY` 재시도 0건, 부모 디렉터리 `fsync` 누락, `kill(daemon_pid, 0)` 리스 회수(`launchd` 입양 충돌) |
+| | Critical | 열린 WAL 커넥션 6개를 보유한 멀티스레드 데몬에서 `.pre_exec(setsid)` 호출 → `posix_spawn` 해제 및 `fork()` 강제 폴백 (`G3`/경계 #3 위반) |
+| | High (3) | `BEGIN DEFERRED` + `SQLITE_BUSY` 재시도 0건, 부모 디렉터리 `fsync` 누락/Check-Then-Act TOCTOU, `kill(daemon_pid, 0)` 리스 회수(`launchd` 입양 충돌) |
+| | Med/Low (2) | 결정론적 `ENOENT` 스폰 실패와 런타임 오류 혼재(및 원장 갱신 오류 무시), 핫패스 무조건 WAL/DDL 경합(경계 #4 위반) |
 | **파일 기반 비동기 워커 메일박스** (4건) | Critical | 단조 펜싱 부재 + `rename()` 덮어쓰기 → **이미 아카이브된 이전 패킷의 영수증이 후속 작업 결과로 덮어씌워진 실운영 흔적 디스크 포착** |
 | | Critical | 만료 패킷이 `inbox/`에 방치되어 반복 기상·실행 루프 유발 |
-| | High/Med | 부모 디렉터리 `fsync` 누락, 아카이브 중복 검사에서 `*.expired.yaml` 미인식(만료 격리 배포 시 동일 ID 중복 재발행 함정) |
+| | High (1) | 발행·아카이브·원격 파일 쓰기 경로의 부모 디렉터리 `fsync` 누락 |
+| | Med/High (1) | 아카이브 중복 검사에서 `*.expired.yaml` 미인식(만료 격리 배포 시 동일 ID 중복 재발행 함정) |
 
 또한 실전 배포 시 반드시 묶어야 할 3가지 결합 제약(① `fullfsync=ON` 적용 시 쓰기 락 41–66배 증가 → `BEGIN IMMEDIATE` + 재시도 동시 배포 필수, ② XNU `POSIX_SPAWN_SETSID`는 `file_actions` 이후 실행 → PTY CTTY용 `ioctl(TIOCSCTTY)` 명시 호출, ③ `*.expired.yaml` 격리 시 아카이브 중복 검사 동시 패치)까지 도출됐다.
 
@@ -136,4 +139,4 @@ flowchart TD
 ## 6. 잔여 TCB, 재현성, 그리고 결론
 
 - **잔여 TCB (투명한 경계 분리)**: 순수 결정 코어(`nlc-core`)는 `SpecBisim` + Kani로 Lean 명세와 전수 동치가 닫혔으나, 초박형 `unsafe` 시스콜 셸(`sys.rs`, `strict_vfs.rs`)과 SQLite C 엔진 자체는 전체 AST 정제 대신 12종 결함 주입으로 검증된다. 또한 실제 하드웨어 강제 전원 차단(SSD 컨트롤러의 `F_FULLFSYNC` 준수)과 `ProdLedger`의 단일 호스트 단조 시계 전제는 잔여 물리 TCB다.
-- **독립 재현**: 저장소 루트에서 `./nlc-v02/verify.sh` (18/18 0공리, 6/6 오류 주입), `./nlc-v03/verify.sh` (80/80 0공리, `SpecBisim`, 15/15 오류 주입, Lean 4.16.0 & 4.33.1), `(cd ref-impl && cargo test && cargo kani -p nlc-core)`로 전 계층을 그대로 재현할 수 있다.
+- **독립 재현**: 저장소 루트에서 `./nlc-v02/verify.sh` (18/18 0공리, 6/6 오류 주입), `./nlc-v03/verify.sh` (동반 Paper 1의 1비트 Moore 하한 스위트 44정리·`M9–M11, M13–M15`와 본 논문 Layer 3의 36정리·`M1–M8, M12`·`SpecBisim`을 합친 공용 스위트 80/80 0공리, 15/15 오류 주입, Lean 4.16.0 & 4.33.1), `(cd ref-impl && cargo test && cargo kani -p nlc-core)`로 전 계층을 그대로 재현할 수 있다.

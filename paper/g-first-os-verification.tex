@@ -87,7 +87,7 @@ We invert the modeling order and close the loop across four layers (Figure~\ref{
 \begin{figure}[t]
 \centering
 \begin{tikzpicture}[
-  box/.style={draw, rounded corners=4pt, thick, align=center, text width=12.6cm, inner sep=6pt, font=\small},
+  box/.style={draw, rounded corners=4pt, thick, align=center, text width=11.0cm, inner sep=5pt, font=\footnotesize},
   arr/.style={-{Latex[length=2.5mm]}, thick}
 ]
   \node[box, fill=blue!8] (L1) {\textbf{Layer 1 $\cdot$ $\Gmac$-First Single-Request Deduction (\code{nlc-v02}, 2,268 LOC Lean~4)}\\
@@ -102,8 +102,8 @@ We invert the modeling order and close the loop across four layers (Figure~\ref{
 
   \draw[arr] (L1) -- node[right, font=\footnotesize] {refine to \code{nlc-core} + thin macOS shell; falsify $\Gmac$ assumptions} (L2);
   \draw[arr] (L2) -- node[right, font=\footnotesize] {inject measured APFS latencies \& physical invariants} (L3);
-  \draw[arr, dashed] (L3) -- node[right, font=\footnotesize] {apply deduced contracts ($\Gmac$, 6 physical rules, $\Gbox$)} (L4);
-  \draw[arr, bend left=38, looseness=0.55] (L2.west) to node[left, font=\footnotesize, align=right] {OS traps\\discovered} (L1.west);
+  \draw[arr, dashed] (L3) -- node[right, font=\footnotesize] {apply deduced contracts ($\Gmac$, 6 physical boundaries, $\Gbox$)} (L4);
+  \draw[arr, bend left=32, looseness=0.50] (L2.west) to node[left, font=\footnotesize, align=right] {OS traps\\discovered} (L1.west);
 \end{tikzpicture}
 \caption{Bidirectional closed-loop $\mathcal{G}$-first verification architecture across Layers 1--4. All Lean~4 proofs are checked with zero axioms on both Lean~4.16.0 and Lean~4.33.1.}
 \label{fig:loop}
@@ -118,13 +118,19 @@ We invert the modeling order and close the loop across four layers (Figure~\ref{
 Cross-checking naive OS assumptions against official POSIX.1, macOS \code{man 2}, and SQLite specifications~\cite{sqlite_atomic,apple_fcntl} immediately exposed four specification traps that invalidate careless formal models:
 \begin{enumerate}[leftmargin=1.5em,itemsep=2pt]
   \item \textbf{Fault-domain separation (\code{D1} vs.\ \code{D2}):} Under \code{D1} (\emph{ProcessCrash}), the kernel survives so buffer cache pages and child-held \code{flock} locks survive; under \code{D2} (\emph{OSReboot} / power loss), all volatile cache pages, \code{flock} locks, \code{/tmp} files, and prior processes vanish simultaneously ($\mathrm{Alive} = 0$). Conflating \code{D1} and \code{D2} either overpays for \code{F\_FULLFSYNC} on crash-only workloads or misses power-loss rollback.
-  \item \textbf{\code{G1} (SQLite WAL durability):} Setting \code{PRAGMA synchronous=FULL} does \emph{not} invoke \code{F\_FULLFSYNC} in SQLite unless \code{PRAGMA fullfsync=ON} (default \code{OFF}) and \code{PRAGMA checkpoint\_fullfsync=ON} are enabled. Worse, Apple's bundled \code{/usr/lib/libsqlite3.dylib} patches \code{F\_FULLFSYNC} down to \code{F\_BARRIERFSYNC}, and even upstream \code{os\_unix.c} silently falls back to plain \code{fsync()} returning \code{SQLITE\_OK} if \code{F\_FULLFSYNC} fails! Hence \code{D2} durability requires statically bundled upstream SQLite plus explicit non-fallback sync enforcement.
+  \item \textbf{\code{G1-proc} / \code{G1-boot} (SQLite WAL durability):} Under \code{D1} (\code{G1-proc}), committed WAL writes survive in the kernel page cache. Under \code{D2} (\code{G1-boot}), setting \code{PRAGMA synchronous=FULL} does \emph{not} invoke \code{F\_FULLFSYNC} in SQLite unless \code{PRAGMA fullfsync=ON} (default \code{OFF}) and \code{PRAGMA checkpoint\_fullfsync=ON} are enabled. Worse, Apple's bundled \code{/usr/lib/libsqlite3.dylib} patches \code{F\_FULLFSYNC} down to \code{F\_BARRIERFSYNC}, and even upstream \code{os\_unix.c} silently falls back to plain \code{fsync()} returning \code{SQLITE\_OK} if \code{F\_FULLFSYNC} fails! Hence \code{G1-boot} requires statically bundled upstream SQLite plus explicit non-fallback sync enforcement.
   \item \textbf{\code{G2} (\code{flock} exclusivity + caller invariants \code{I-G2a..c}):} \code{flock(2)} is a BSD/macOS Tier-2 contract locking an \emph{Open File Description} (kernel \code{fileglob}), not a process. Exclusivity ($\mathrm{Alive} \le 1$) holds only if callers enforce three invariants: (\code{I-G2a}) fresh \code{open()} per attempt and immediate parent \code{close()} after spawn, (\code{I-G2b}) never \code{unlink()} the lock file (which decouples path from inode), and (\code{I-G2c}) re-enable \code{FD\_CLOEXEC} inside the child before spawning grandchildren so grandchildren cannot leak the lock forever.
   \item \textbf{\code{G3} (\code{posix\_spawn} \code{CleanReject}) and demoting \code{G4} (\code{waitpid}):} POSIX.1 permits userland \code{fork+exec} implementations of \code{posix\_spawn}, so \code{CleanReject} (error return guarantees zero child spawned) is an Apple XNU kernel syscall contract (\code{kern\_exec.c}), valid only when excluding \code{posix\_spawnp} (\code{/bin/sh} fallback) and passing a valid \code{\&pid}. Meanwhile, upon host crash, surviving children are reparented to \code{launchd} (PID~1), causing a restarted host's \code{waitpid} to fail with \code{ECHILD}, while wall-clock \code{p\_starttime} can jump backward. We therefore \emph{remove \code{G4} entirely from crash recovery}, closing all recovery transitions solely from \code{G2} (\code{flock} liveness probe) and \code{G1} (child-written persistent markers).
 \end{enumerate}
 
 \subsection{Three Zero-Axiom Theorem Families (\code{nlc-v02}, 18 Theorems)}
 
+We compare three persistent per-request WAL state schemas in \code{MacOSRecovery.lean}:
+\begin{itemize}[leftmargin=1.5em,itemsep=1pt]
+  \item \textbf{Schema~A (2-state):} $\{\code{unissued}, \code{terminal}\}$ (1-bit ledger, recording only after completion);
+  \item \textbf{Schema~B (3-state):} $\{\code{unissued}, \code{issued}, \code{terminal}\}$ (host records \code{issued} before spawn, conflating pre-spawn and mid-effect crashes);
+  \item \textbf{Schema~C (4-state):} $\{\code{unissued}, \code{intent}, \code{started}, \code{terminal}\}$ (host commits page-cache \code{intent} before spawn; child commits \code{F\_FULLFSYNC} \code{started} before executing the side effect and \code{F\_FULLFSYNC} \code{terminal} receipt afterward; \code{ref-impl} additionally distinguishes deterministic \code{ENOENT} rejects as \code{CleanFailed}).
+\end{itemize}
 Table~\ref{tab:nlcv02} summarizes the 18 zero-axiom theorems verified in \code{nlc-v02/} across Lean~4.16.0 and Lean~4.33.1 (2,268 LOC total, 6/6 negative mutations rejected).
 
 \begin{table}[t]
@@ -132,29 +138,29 @@ Table~\ref{tab:nlcv02} summarizes the 18 zero-axiom theorems verified in \code{n
 \small
 \caption{Zero-axiom theorems in \code{nlc-v02/} (18/18 zero axioms, 6/6 mutations rejected on Lean~4.16.0 \& 4.33.1).}
 \label{tab:nlcv02}
-\begin{tabular}{@{}lll@{}}
+\begin{tabular}{@{}llp{6.5cm}@{}}
 \toprule
 \textbf{Module} & \textbf{Key Theorems} & \textbf{Deduced Architectural Mandate} \\
 \midrule
-\code{ReportLiveness} & \code{v01\_realizable\_without\_ea6}, & Effect liveness alone needs no \code{EA6}; \\
-(4 theorems) & \code{u4\_impossible\_without\_ea6}, & adding caller report liveness (\code{U4}) + \code{NoFalseOk} \\
-& \code{u4\_realizable\_with\_ea6}, & makes positive receipts (\code{EA6}) strictly necessary \\
-& \code{u4\_retry\_nonvacuous} & (with constructive non-vacuous retry witness). \\
+\code{ReportLiveness} & \code{v01\_realizable\_without\_ea6}, & Effect liveness alone needs no \code{EA6}; adding caller report liveness (\code{U4}) + \code{NoFalseOk} makes positive receipts (\code{EA6}) strictly necessary (with constructive non-vacuous retry witness). \\
+(4 theorems) & \code{u4\_impossible\_without\_ea6}, & \\
+& \code{u4\_realizable\_with\_ea6}, & \\
+& \code{u4\_retry\_nonvacuous} & \\
 \midrule
-\code{MacOSRecovery} & \code{read\_before\_lock\_toctou\_unsafe}, & Reading WAL before \code{flock} yields $C=2$ TOCTOU \\
-(11 theorems) & \code{asymmetric\_fsync\_safe}, & $\Rightarrow$ 2-step Lock-Before-Read mandatory. \\
-& \code{started\_without\_fsync\_unsafe}, & \code{Intent} needs only page cache; \code{Started} needs \code{F\_FULLFSYNC}. \\
-& \code{receipt\_without\_fsync\_split\_brain}, & \code{receiptFsync=false} causes \code{reportedOk} $\land$ \code{quarantined} \\
-& \code{no\_split\_brain\_with\_receipt\_fsync}, & split-brain $\Rightarrow$ \code{receiptFsync=true} mandatory. \\
-& \code{pre\_started\_recovers\_cleanly}, & Universal crash-free recovery (\code{CrashFreeStar}) from \\
-& \code{receipt\_fsync\_survives\_any\_reboot}, & \emph{every} reachable state (including opportunistic disk flush); \\
-& \code{global\_deadlock\_free}, & host-only \code{D1} crash never spuriously quarantines; \\
-& \code{host\_only\_crash\_never\_quarantines}, & 2-state Schema~A fails $C=2$; 3-state Schema~B \\
-& \code{schemaA\_unsafe}, \code{schemaB\_prespawn\_alias} & aliases pre-spawn crash with in-flight crash. \\
+\code{MacOSRecovery} & \code{read\_before\_lock\_toctou\_unsafe}, & Reading WAL before \code{flock} yields $C=2$ TOCTOU $\Rightarrow$ 2-step Lock-Before-Read mandatory. \code{Intent} needs only page cache; \code{Started} needs \code{F\_FULLFSYNC}. \code{receiptFsync=false} causes \code{reportedOk} $\land$ \code{quarantined} split-brain $\Rightarrow$ \code{receiptFsync=true} mandatory. Universal crash-free recovery (\code{CrashFreeStar}) holds from \emph{every} reachable state (including opportunistic disk flush); host-only \code{D1} crash never spuriously quarantines; Schema~A fails $C=2$ and Schema~B aliases pre-spawn with in-flight crashes. \\
+(11 theorems) & \code{asymmetric\_fsync\_safe}, & \\
+& \code{started\_without\_fsync\_unsafe}, & \\
+& \code{receipt\_without\_fsync\_split\_brain}, & \\
+& \code{no\_split\_brain\_with\_receipt\_fsync}, & \\
+& \code{pre\_started\_recovers\_cleanly}, & \\
+& \code{receipt\_fsync\_survives\_any\_reboot}, & \\
+& \code{global\_deadlock\_free}, & \\
+& \code{host\_only\_crash\_never\_quarantines}, & \\
+& \code{schemaA\_unsafe}, \code{schemaB\_prespawn\_alias} & \\
 \midrule
-\code{CostCrossover} & \code{nominal\_crossover\_iff}, & Comparing 3-state B ($2c_{\mathrm{fsync}}$) vs.\ 4-state C \\
-(3 theorems) & \code{zero\_nominal\_bwc\_crossover\_iff}, & ($2c_{\mathrm{fsync}} + c_{\mathrm{cache}}$) cancels $2c_{\mathrm{fsync}}$ identically; \\
-& \code{macos\_bwc\_reversal} & extra cost is only $1\,c_{\mathrm{cache}}$ ($\sim 93\,\mu\mathrm{s}$). \\
+\code{CostCrossover} & \code{nominal\_crossover\_iff}, & Comparing 3-state B ($2c_{\mathrm{fsync}}$) vs.\ 4-state C ($2c_{\mathrm{fsync}} + c_{\mathrm{cache}}$) cancels $2c_{\mathrm{fsync}}$ identically; extra cost is only $1\,c_{\mathrm{cache}}$ ($\sim 93\,\mu\mathrm{s}$). \\
+(3 theorems) & \code{zero\_nominal\_bwc\_crossover\_iff}, & \\
+& \code{macos\_bwc\_reversal} & \\
 \bottomrule
 \end{tabular}
 \end{table}
@@ -186,12 +192,12 @@ To prevent specification--OS drift, we implemented \code{nlc-v02} as a standalon
 Implementing the macOS shell (\code{nlc-macos-ref}, isolating \code{unsafe} strictly inside \code{sys.rs} and \code{strict\_vfs.rs}) and running real multi-process \code{SIGKILL} and 12-way concurrency tests surfaced six physical boundaries that no abstract model alone would catch:
 
 \begin{enumerate}[leftmargin=1.5em,itemsep=2pt]
-  \item \textbf{Same-image bundled SQLite verification (\code{dladdr}):} Rather than fragile path string blacklists, we verify at runtime that \code{dladdr(sqlite3\_libversion).dli\_fbase == dladdr(self\_fn).dli\_fbase}, mechanically guaranteeing static linkage to bundled upstream SQLite~3.54.1 instead of Apple's \code{/usr/lib/libsqlite3.dylib}.
-  \item \textbf{Custom fail-closed \code{"nlc\_strict\_fullfsync"} SQLite VFS (\code{strict\_vfs.rs}):} Upstream SQLite's \code{os\_unix.c} silently downgrades failed \code{F\_FULLFSYNC} to \code{fsync()} and hardcodes \code{fullSync=0} on parent directories. Using only the public \code{sqlite3\_vfs} / \code{sqlite3\_io\_methods} C ABI, our VFS wraps \code{"unix"} and calls \code{fcntl(fd, F\_FULLFSYNC, 0)} directly in \code{xSync}, returning \code{SQLITE\_IOERR\_FSYNC} immediately with zero fallback on error. At ledger initialization, we also call Rust's \code{File::sync\_all()} (pure \code{F\_FULLFSYNC} on Darwin) on the parent directory FD to reject unsupported mounts (\code{ENOTTY}/\code{ENOTSUP}) upfront.
-  \item \textbf{Host checkpoint sync \& connection drop before spawn:} The host commits \code{Intent}, enables \code{checkpoint\_fullfsync=ON} (preventing an auto-checkpoint from flushing child barrier frames without \code{F\_FULLFSYNC}), and \emph{drops} its SQLite connection before \code{posix\_spawn} with \code{POSIX\_SPAWN\_CLOEXEC\_DEFAULT}, preventing inherited WAL descriptors.
-  \item \textbf{Multi-worker WAL/DDL contention avoidance:} Opening concurrent SQLite connections that unconditionally execute \code{PRAGMA journal\_mode=WAL} and \code{CREATE TABLE IF NOT EXISTS} triggered real \code{SQLITE\_BUSY} failures under 12-way concurrency. Checking existing mode/schema via read-only queries first and wrapping all PRAGMAs plus \code{BEGIN IMMEDIATE} in a bounded retry loop eliminated all spurious quarantines (12/12 \code{ReportedOk}).
-  \item \textbf{XNU \code{posix\_spawn} (\code{fdcopy}$\to$\code{fdexec}) transient lock retention \& unwind-safe \code{Drop}:} Under parallel multi-threaded stress on macOS, closing an \code{O\_CLOEXEC} lock FD in thread~A while thread~B executes \code{posix\_spawn} briefly retains the kernel \code{fileglob} reference for several milliseconds between \code{fdcopy} and \code{fdexec}. Calling \code{flock(LOCK\_UN)} inside \code{Drop} would be unwind-unsafe: a panic after spawn returns $0$ but before disarming would strip the live child's shared \code{fileglob} lock! We therefore restrict \code{FlockGuard::drop} strictly to \code{close(fd)} (safe default preserving \code{G2}), invoking explicit \code{guard.unlock\_and\_close()} only on confirmed non-spawn paths.
-  \item \textbf{Orphan grandchild detection (\code{tree.lock}, FD~4):} Under \code{I-G2c}, the child wrapper sets \code{FD\_CLOEXEC} on \code{req.lock} (FD~3) before launching payload grandchildren. If the wrapper alone is \code{SIGKILL}ed while a grandchild is still mutating disk, the host would acquire \code{req.lock} and report \code{Quarantined} prematurely, inviting a conflicting compensating job. Pairing \code{req.lock} (FD~3, \code{FD\_CLOEXEC} set) with an inherited \code{tree.lock} (FD~4, \code{FD\_CLOEXEC} cleared) lets the host distinguish wrapper death with active descendants (\code{OrphanGrandchildRunning}) from true quiescence before reporting \code{Quarantined}.
+  \item \textbf{Boundary~\#1 --- Same-image bundled SQLite verification (\code{dladdr}):} Rather than fragile path string blacklists, we verify at runtime that \code{dladdr(sqlite3\_libversion).dli\_fbase == dladdr(self\_fn).dli\_fbase}, mechanically guaranteeing static linkage to bundled upstream SQLite~3.54.1 instead of Apple's \code{/usr/lib/libsqlite3.dylib}.
+  \item \textbf{Boundary~\#2 --- Custom fail-closed \code{"nlc\_strict\_fullfsync"} SQLite VFS (\code{strict\_vfs.rs}):} Upstream SQLite's \code{os\_unix.c} silently downgrades failed \code{F\_FULLFSYNC} to \code{fsync()} and hardcodes \code{fullSync=0} on parent directories. Using only the public \code{sqlite3\_vfs} / \code{sqlite3\_io\_methods} C ABI, our VFS wraps \code{"unix"} and calls \code{fcntl(fd, F\_FULLFSYNC, 0)} directly in \code{xSync}, returning \code{SQLITE\_IOERR\_FSYNC} immediately with zero fallback on error. At ledger initialization, we also call Rust's \code{File::sync\_all()} (pure \code{F\_FULLFSYNC} on Darwin) on the parent directory FD to reject unsupported mounts (\code{ENOTTY}/\code{ENOTSUP}) upfront.
+  \item \textbf{Boundary~\#3 --- Host checkpoint sync \& connection drop before spawn:} The host commits \code{Intent}, enables \code{checkpoint\_fullfsync=ON} (preventing an auto-checkpoint from flushing child barrier frames without \code{F\_FULLFSYNC}), and \emph{drops} its SQLite connection before \code{posix\_spawn} with \code{POSIX\_SPAWN\_CLOEXEC\_DEFAULT}, preventing inherited WAL descriptors or multithreaded \code{fork()} fallback.
+  \item \textbf{Boundary~\#4 --- Multi-worker WAL/DDL contention avoidance:} Opening concurrent SQLite connections that unconditionally execute \code{PRAGMA journal\_mode=WAL} and \code{CREATE TABLE IF NOT EXISTS} triggered real \code{SQLITE\_BUSY} failures under 12-way concurrency. Checking existing mode/schema via read-only queries first and wrapping all PRAGMAs plus \code{BEGIN IMMEDIATE} in a bounded retry loop eliminated all spurious quarantines (12/12 \code{ReportedOk}).
+  \item \textbf{Boundary~\#5 --- XNU \code{posix\_spawn} (\code{fdcopy}$\to$\code{fdexec}) transient lock retention \& unwind-safe \code{Drop}:} Under parallel multi-threaded stress on macOS, closing an \code{O\_CLOEXEC} lock FD in thread~A while thread~B executes \code{posix\_spawn} briefly retains the kernel \code{fileglob} reference for several milliseconds between \code{fdcopy} and \code{fdexec}. Calling \code{flock(LOCK\_UN)} inside \code{Drop} would be unwind-unsafe: a panic after spawn returns $0$ but before disarming would strip the live child's shared \code{fileglob} lock! We therefore restrict \code{FlockGuard::drop} strictly to \code{close(fd)} (safe default preserving \code{G2}), invoking explicit \code{guard.unlock\_and\_close()} only on confirmed non-spawn paths.
+  \item \textbf{Boundary~\#6 --- Orphan grandchild detection (\code{tree.lock}, FD~4):} Under \code{I-G2c}, the child wrapper sets \code{FD\_CLOEXEC} on \code{req.lock} (FD~3) before launching payload grandchildren. If the wrapper alone is \code{SIGKILL}ed while a grandchild is still mutating disk, the host would acquire \code{req.lock} and report \code{Quarantined} prematurely, inviting a conflicting compensating job. Pairing \code{req.lock} (FD~3, \code{FD\_CLOEXEC} set) with an inherited \code{tree.lock} (FD~4, \code{FD\_CLOEXEC} cleared) lets the host distinguish wrapper death with active descendants (\code{OrphanGrandchildRunning}) from true quiescence before reporting \code{Quarantined}.
 \end{enumerate}
 
 \subsection{Fault Injection and Real macOS APFS Latency Measurements}
@@ -229,7 +235,7 @@ Closing the loop, we feed the measured APFS constants and multi-request/asynchro
 Exact rational average-reward MDP certificates~\cite{puterman1994markov} suffer denominator explosion ($13$-digit scaling factors even at $32$ states). In \code{T4v3Cert.lean} (10 zero-axiom theorems), we replace exact equalities with short-denominator \emph{$\epsilon$-slack interval certificates} ($g_{\mathrm{lo}} \le g_{\mathrm{hi}}$, \code{scale = 1}), and prove inside Lean~4:
 \begin{itemize}[leftmargin=1.5em,itemsep=2pt]
   \item \textbf{In-kernel $\alpha$-BWC dominance (\code{bwc\_dominates}):} Strict infinite-horizon dominance of $(1-\alpha)E + \alpha W$~\cite{bruyere2017beyond} between two certified controllers.
-  \item \textbf{Global Bellman/LP Dual lower bound (\code{dual\_lower\_bound}, \code{primal\_dual\_gap}):} Using a dual potential $V : W \to \N$, proves that \emph{no reachable-legal deterministic feedback policy of arbitrary memory type $M$ (including unbounded history)} can beat $g^*$, bounding any candidate controller's optimality gap by $g_{\mathrm{hi}} - g^*$.
+  \item \textbf{Global Bellman/LP Dual lower bound (\code{dual\_lower\_bound}, \code{primal\_dual\_gap}):} Using a dual potential $V : W \to \N$ defined over the \emph{full} world state $W$, \code{dual\_lower\_bound} certifies a full-state (clairvoyant/omniscient) MDP relaxation lower bound $g^*$ that no reachable-legal deterministic feedback policy of arbitrary memory type $M$---including unbounded history and even direct observation of latent regime state---can beat, bounding any candidate controller's optimality gap by $g_{\mathrm{hi}} - g^*$.
 \end{itemize}
 
 \begin{theorem}[APFS Multi-Request Optimality vs.\ Quota-Cooldown Memory Gain; \code{MultiReqMacOS}, \code{QuotaCooldownPlant}]
@@ -273,20 +279,22 @@ To test whether our deduced contracts uncover real defects beyond toy models, we
 \begin{table}[t]
 \centering
 \small
-\caption{Real defects uncovered in two live production codebases (anonymized) by applying the Layer~1--3 contracts.}
+\caption{All 12 real defects uncovered in two live production codebases (anonymized) by applying the Layer~1--3 contracts (Critical 5, High 4, Med/Low 3).}
 \label{tab:audit}
-\begin{tabular}{@{}lll@{}}
+\begin{tabular}{@{}llp{8.8cm}@{}}
 \toprule
-\textbf{System (Anonymized)} & \textbf{Severity} & \textbf{Defect & Violated Deduced Contract} \\
+\textbf{System (Anonymized)} & \textbf{Severity} & \textbf{Defect \& Violated Deduced Contract} \\
 \midrule
-Local Rust process & Critical & Binary dynamically linked to \code{/usr/lib/libsqlite3.dylib} (\code{otool -L}); violates \code{G1-boot} \\
-supervisor & Critical & All 8 SQLite WAL DBs ran \code{synchronous=NORMAL}, \code{fullfsync=OFF}; violates \code{G1-boot} \\
-(8 defects total) & Critical & Multithreaded \code{.pre\_exec(setsid)} forced \code{fork()} with 6 open WAL FDs; violates \code{G3}/Rule~\#3 \\
-& High (3) & \code{BEGIN DEFERRED} without \code{SQLITE\_BUSY} retry; missing dir \code{fsync}; \code{kill(daemon\_pid,0)} lease reap \\
+Local Rust process & Critical & Binary dynamically linked to \code{/usr/lib/libsqlite3.dylib} (\code{otool -L}); violates \code{G1-boot} / Boundary~\#1 \\
+supervisor & Critical & All 8 SQLite WAL DBs ran \code{synchronous=NORMAL}, \code{fullfsync=OFF}; violates \code{G1-boot} / Boundary~\#2 \\
+(8 defects total) & Critical & Multithreaded \code{.pre\_exec(setsid)} forced \code{fork()} with 6 open WAL FDs; violates \code{G3} / Boundary~\#3 \\
+& High (3) & \code{BEGIN DEFERRED} without \code{SQLITE\_BUSY} retry; missing dir \code{fsync} / Check-Then-Act TOCTOU; \code{kill(daemon\_pid,0)} lease reap (\code{launchd} conflict) \\
+& Med/Low (2) & Conflating \code{ENOENT} spawn errors with runtime failures (and ignoring ledger errors); hot-path unconditional WAL/DDL locks (Boundary~\#4) \\
 \midrule
-File-based async & Critical & No monotonic fencing token + \code{rename()} overwrite $\to$ \textbf{live archived receipt overwritten on disk} \\
-worker mailbox & Critical & Expired packets left in \code{inbox/}, causing repeated wake/execution loops \\
-(4 defects total) & High/Med & Missing parent-dir \code{fsync}; archive dedup ignored \code{*.expired.yaml} (duplicate-reissue trap) \\
+File-based async & Critical & No monotonic fencing token + \code{rename()} overwrite $\to$ \textbf{live archived receipt overwritten on disk} ($\Gbox$) \\
+worker mailbox & Critical & Expired packets left in \code{inbox/}, causing repeated wake/execution loops ($\Gbox$) \\
+(4 defects total) & High (1) & Missing parent-dir \code{fsync} on dispatch/archive/remote file writes \\
+& Med/High (1) & Archive dedup ignored \code{*.expired.yaml} (duplicate-reissue trap on \code{U3}) \\
 \bottomrule
 \end{tabular}
 \end{table}
@@ -305,7 +313,7 @@ Our distinct contribution is the \emph{bidirectional closed loop}: deducing asym
 We transparently isolate what remains outside our mechanical proof: (1)~while \code{nlc-core} has exhaustive Lean$\leftrightarrow$Rust transition bisimulation (\code{SpecBisim} + Kani), the thin \code{unsafe} syscall wrappers (\code{sys.rs}, \code{strict\_vfs.rs}) and SQLite's C engine are validated by 12 fault-injection tests rather than full C/Rust AST refinement; (2)~real hardware power-cut testing (verifying SSD controller compliance with \code{F\_FULLFSYNC}) remains physical TCB; and (3)~\code{ProdLedger} assumes a single-host monotonic clock.
 
 \paragraph{Reproducibility.}
-The complete Lean~4 artifacts (\code{nlc-v02/verify.sh}: 18/18 zero-axiom theorems, 6/6 mutations; \code{nlc-v03/verify.sh}: 80/80 zero-axiom theorems, \code{SpecBisim}, 15/15 mutations on both Lean~4.16.0 and 4.33.1) and Rust/Kani reference implementation (\code{ref-impl/}: \code{cargo test}, \code{cargo kani -p nlc-core}, and APFS \code{bench}) are publicly reproducible from the repository root.
+The complete Lean~4 artifacts and Rust/Kani reference implementation are publicly reproducible from the repository root: \code{nlc-v02/verify.sh} (18/18 zero-axiom theorems, 6/6 negative mutations on both Lean~4.16.0 and Lean~4.33.1), \code{nlc-v03/verify.sh} (which verifies the shared repository suite of 80/80 zero-axiom theorems and 15/15 semantic mutations across both Lean versions---comprising the 36 theorems and 9 mutations \code{M1}--\code{M8}, \code{M12} plus \code{SpecBisim} from Layer~3 of this paper, alongside 44 theorems and 6 mutations \code{M9}--\code{M11}, \code{M13}--\code{M15} from our companion 1-bit Moore lower-bound study), and \code{ref-impl/} (\code{cargo test}, \code{cargo kani -p nlc-core}, and APFS \code{bench}).
 
 \bibliographystyle{plain}
 \bibliography{references-sys}
