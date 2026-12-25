@@ -114,7 +114,7 @@ Before introducing loss trade-offs, the core \code{HistoryCompression} module (1
 
 \begin{theorem}[Compatibility Realizability --- \code{compatible\_iff}, \code{controller\_iff}]
 \label{thm:compat}
-A finite-state controller of size $K$ exactly realizes a specification iff there exists a $K$-block closed cover of mutually compatible histories (a closed clique cover of the compatibility graph, rather than a Myhill--Nerode equivalence partition). For the 2-bit safety-plus-delay benchmark (\code{Delay}), exact realization requires and is achieved by $K = 4$ states (\code{Delay.four\_states\_needed}, \code{Delay.four\_states\_work}).
+A finite-state controller of size $K$ exactly realizes a specification iff there exists a $K$-block closed cover of mutually compatible histories (a closed clique cover of the compatibility graph, rather than a Myhill--Nerode equivalence partition). For the 1-step delay subproblem (\code{Delay}, tracking $(x_{t-1}, x_t)$ without the extra execution flag $d_t$), exact realization requires and is achieved by $K = 4$ states (\code{Delay.four\_states\_needed}, \code{Delay.four\_states\_work}); combining these $4$ delay states with the binary execution flag $d_t \in \{0,1\}$ yields the $2 \times 4 = 8$ states ($b = 3$ bits) required by post-transition Moore controllers on the full safety-plus-delay benchmark in Section~\ref{sec:track1}.
 \end{theorem}
 
 % ==============================================================================
@@ -122,12 +122,12 @@ A finite-state controller of size $K$ exactly realizes a specification iff there
 \label{sec:track1}
 
 \subsection{The Safety-Plus-Delay Benchmark}
-At each step $t \ge 0$, the environment provides observation $o_t = (d_t, x_t) \in \{0,1\}^2$. When $d_t = 1$, safety requires outputting the safe halt action $\mathsf{stop}$ (cost $0$ on safe halt; violating safety is forbidden). When $d_t = 0$, the controller chooses among three routes targeting the previous signal $x_{t-1}$:
+At each step $t \ge 0$, the environment provides observation $o_t = (d_t, x_t) \in \{0,1\}^2$. When $d_t = 1$ (already executed), safety requires issuing a verify-only action (forbidding re-execution); when $d_t = 0$, the controller executes once. Both verification and execution select one of three routes targeting the previous signal $x_{t-1}$:
 \begin{itemize}[leftmargin=1.5em,itemsep=1pt]
   \item Specialized route $\mathsf{fast}_0$ or $\mathsf{fast}_1$: cost $1$ on a hit (matches $x_{t-1}$), cost $5$ on a miss.
   \item Universal safe route $\mathsf{univ}$: cost $3$ regardless of $x_{t-1}$.
 \end{itemize}
-Because $d_t = 1$ forces a dedicated safe code in post-transition Moore machines, a $b$-bit post-transition Moore controller must spend one code (or bit) to distinguish $d_t = 1$ from $d_t = 0$, whereas a Mealy machine can gate on $d_t$ directly in its combinational output logic.
+Because a post-transition Moore controller outputs $\pi(m_{t+1})$ solely from its updated latch $m_{t+1}$, achieving cost $1$ on every request requires encoding all three bits $(d_t, x_{t-1}, x_t)$ simultaneously ($2 \times 4 = 8$ codes, i.e.\ $b = 3$ bits), whereas a Mealy machine gates on $d_t$ directly in combinational output logic and uses $b = 1$ bit to carry $x_{t-1}$ into the next step.
 
 \begin{theorem}[Output-Timing Bit Boundary --- \code{Mealy.zero\_floor}, \code{Mealy.every\_request\_cost\_one}, \code{Mealy.timing\_boundary}, \code{Delay.two\_pareto}]
 \label{thm:timing}
@@ -147,7 +147,7 @@ On the safety-plus-delay benchmark, optimal deterministic $(E, W)$ performance a
 $0$ & Impossible (cannot separate $d_t=1$) & $(E=3,\, W=3)$ & \code{Mealy.zero\_floor}, \code{fallback\_budget} \\
 $1$ & $(E=3,\, W=3)$ & $(E=1,\, W=1)$ & \code{Mealy.every\_request\_cost\_one} \\
 $2$ & Pareto: $P_1(\tfrac{7}{3},5)$, $P_2(\tfrac{8}{3},4)$, $P_3(3,3)$ & $(E=1,\, W=1)$ & \code{Delay.two\_pareto}, \code{timing\_boundary} \\
-$\ge 3$ & $(E=1,\, W=1)$ & $(E=1,\, W=1)$ & \code{Delay.four\_states\_work} \\
+$\ge 3$ & $(E=1,\, W=1)$ ($2\times 4=8$ codes) & $(E=1,\, W=1)$ & \code{Mealy.timing\_boundary}, \code{Delay.four\_states\_work} \\
 \bottomrule
 \end{tabular}
 \end{table}
@@ -172,75 +172,78 @@ Does allowing per-step independent randomization over 2-bit Moore tables break t
 Under arbitrary finite-support per-step randomized 2-bit Moore table laws (formalized over an abstract ordered ring/expectation interface \code{Values}/\code{Size}/\code{Law} and instantiated on dyadic rationals in \code{T1DScalar}/\code{T1Dyadic}), the nominal expected cost cannot go below $7/3$ (in $12\times$ scaled units, $28r \le a$ for every horizon $r$).
 \end{theorem}
 
-\noindent\textbf{Proof architecture.} Every per-step distribution induces local transition-cost coefficients on the 4-element state-signal product. Summing the single-step inequality over all 24 permutations $\sigma \in S_4$ yields the symmetrized inequality
+\noindent\textbf{Proof architecture.} For any 4-tuple of sampled 2-bit transition tables $(t_1, t_2, t_3, t_4)$ and each permutation $\sigma \in S_4$, let $(t_\sigma, u_\sigma, v_\sigma) = (t_{\sigma(1)}, t_{\sigma(2)}, t_{\sigma(3)})$ be its first three permuted entries, where $A_t, B_t \in \{0,1,2\}$ count bit flips $0 \to 1$ and $1 \to 0$ in table $t$ and $\delta_t = A_t + B_t$. Summing the two-step cost lower bound $L_i(u,v)$ over all $24$ permutations $\sigma \in S_4$ yields the symmetrized inequality
 \[
-  \sum_{\sigma \in S_4} 28\,\delta_t \;\le\; \sum_{\sigma \in S_4} \bigl(B_t L_0(u, v) + A_t L_1(u, v)\bigr),
+  \sum_{\sigma \in S_4} 28\,\delta_{t_\sigma} \;\le\; \sum_{\sigma \in S_4} \bigl(B_{t_\sigma} L_0(u_\sigma, v_\sigma) + A_{t_\sigma} L_1(u_\sigma, v_\sigma)\bigr),
 \]
-which is discharged exhaustively by kernel reduction over all $9^4 = 6{,}561$ local coefficient tuples (\code{RandomMoore.sym\_lower}), lifted to arbitrary laws via \code{Law.symmetrize}, and telescoped across arbitrary horizons with an amortized potential satisfying $28\bar{\delta} + 2H(i) \le \bar{\delta}P(i) + 2\E[H(i') \mid i]$ (\code{Predictor.local\_bound}, \code{Predictor.amortized}).
+which is discharged exhaustively by kernel reduction over all $9^4 = 6{,}561$ local coefficient tuples (\code{RandomMoore.sym\_lower}), lifted to arbitrary laws via exchangeability of independent draws (\code{Law.symmetrize}), and telescoped across arbitrary horizons with an amortized potential satisfying $28\bar{\delta} + 2H(i) \le \bar{\delta}P(i) + 2\E[H(i') \mid i]$ (\code{Predictor.local\_bound}, \code{Predictor.amortized}).
 
-In contrast, randomization yields a \emph{strict} improvement everywhere on the open worst-case budget interval $w \in (3, 5)$! Fix the deterministic parity state update $q' = x \land \neg q$; output $\mathsf{fast}_0$ when $q' = 1$, and when $q' = 0$ flip a biased coin outputting $\mathsf{fast}_1$ with probability $p$ and $\mathsf{fast}_0$ with probability $1-p$.
+In contrast, randomization yields a \emph{strict} improvement everywhere on the open worst-case budget interval $w \in (3, 5)$! Fix the deterministic parity state update $q' = x \land \neg q$; output $\mathsf{fast}_0$ when $q' = 1$, and when $q' = 0$ flip a biased coin outputting $\mathsf{fast}_1$ with probability $p$ and $\mathsf{fast}_0$ with probability $1-p$. For this single-coin family, $E(p) = 3 - \frac{2}{3}p$ while the worst-case rate is $W(p) = \max(1 + 4p,\, 5 - 2p) \ge 11/3$ (achieved on $0^*$ and $1^*$), so varying $p \in [2/3, 1]$ traces the segment from $Q = (23/9, 11/3)$ through $R = (5/2, 4)$ to $P_1 = (7/3, 5)$. To cover the remaining sub-interval $W \in (3, 11/3)$ (and uniformly all $w \in (3, 4)$), we interpolate per step on the \emph{same} shared parity state update between the universal readout $\mathsf{univ}$ ($P_3 = (3,3)$) and a randomized parity readout (specifically, \code{Coins.open\_interval\_realized} mixes $P_3$ with $R$ on $(3,4)$ and $R$ with $P_1$ on $[4,5)$, while mixing $P_3$ with $Q$ tightens $(3, 11/3)$ further).
 
 \begin{theorem}[Strict Randomized Gain on $W \in (3,5)$ --- \code{Coins.improves\_both}, \code{Coins.improves\_at\_four}, \code{Coins.open\_interval\_realized}, \code{Coins.deterministic\_impossible}, \code{Coins.pathwise\_counter}]
 \label{thm:coins}
-With the coin-flipped parity controller above:
+Using the shared parity update $q' = x \land \neg q$ with per-step randomized readout:
 \begin{enumerate}[leftmargin=1.5em,itemsep=1pt]
   \item At $p = 2/3$, $(E, W) = (23/9, 11/3) \approx (2.556, 3.667)$ and $J_{1/5} = 25/9 \approx 2.778$, \emph{strictly beating both coordinates} of the deterministic midpoint $P_2 = (8/3, 4) \approx (2.667, 4.000)$.
   \item At $p = 3/4$, $(E, W) = (5/2, 4)$ and $J_{1/5} = 14/5 = 2.80$, reducing nominal cost by $1/6$ at the same worst-case budget $W = 4$.
-  \item For every rational worst-case budget $w \in (3, 5)$, the randomized family achieves strictly lower nominal cost than every deterministic 2-bit Moore controller (Figure~\ref{fig:pareto}).
+  \item For every rational worst-case budget $w \in (3, 5)$, mixing $\mathsf{univ}$ with $p = 3/4$ on $(3, 4)$ (giving $E \le 3 - (w-3)/2$) and mixing $p = 3/4$ with $p = 1$ on $[4, 5)$ (giving $E \le 5/2 - (w-4)/6$) achieves strictly lower nominal cost than every deterministic 2-bit Moore controller (\code{Coins.open\_interval\_realized}, \code{Coins.deterministic\_impossible}; Figure~\ref{fig:pareto}).
   \item \textbf{Non-pathwise caveat:} this gain holds in expectation over fresh per-step coins, \emph{not} pathwise---on the all-0 input stream with all-true coin draws, the realized cost is $5n$ (\code{Coins.pathwise\_counter}).
 \end{enumerate}
 \end{theorem}
 
 \begin{figure}[t]
 \centering
-\begin{tikzpicture}[x=2.6cm, y=1.35cm, >=Stealth, every node/.style={font=\footnotesize}]
-  % Axes: W on horizontal (2.3 to 5.3 -> shift by -2.3), E on vertical (2.2 to 3.2 -> shift by -2.2)
+\begin{tikzpicture}[x=2.6cm, y=1.55cm, >=Stealth, every node/.style={font=\footnotesize}]
+  % Axes: W on horizontal (2.3 to 5.45 -> shift by -2.3), E on vertical (2.0 to 3.45 -> shift by -2.0)
   \draw[->, thick] (0, 0) -- (3.15, 0) node[right, font=\small] {$W$ (worst-case)};
-  \draw[->, thick] (0, 0) -- (0, 1.35) node[above, font=\small] {$E$ (nominal)};
+  \draw[->, thick] (0, 0) -- (0, 1.45) node[above, font=\small] {$E$ (nominal)};
 
-  % Ticks on W axis: 2.5 -> 0.2, 3 -> 0.7, 4 -> 1.7, 5 -> 2.7
+  % Ticks on W axis: 3 -> 0.7, 4 -> 1.7, 5 -> 2.7
   \foreach \w/\lbl in {0.7/3, 1.7/4, 2.7/5} {
-    \draw (\w, -0.05) -- (\w, 0.05);
-    \node[below] at (\w, -0.06) {$\lbl$};
+    \draw (\w, -0.04) -- (\w, 0.04);
+    \node[below] at (\w, -0.05) {$\lbl$};
   }
-  % Ticks on E axis: 7/3=2.333 -> 0.133, 8/3=2.667 -> 0.467, 3 -> 0.80
-  \foreach \e/\lbl in {0.133/{7/3}, 0.467/{8/3}, 0.80/3} {
+  % Ticks on E axis: 7/3=2.333 -> 0.333, 8/3=2.667 -> 0.667, 3 -> 1.00
+  \foreach \e/\lbl in {0.333/{7/3}, 0.667/{8/3}, 1.00/3} {
     \draw (-0.04, \e) -- (0.04, \e);
     \node[left] at (-0.05, \e) {$\lbl$};
   }
 
-  % Nominal floor E = 7/3 dashed line
-  \draw[dashed, gray!75] (0, 0.133) -- (3.0, 0.133)
-    node[right, text=gray!80!black, align=left] {Random nominal\\floor $E \ge 7/3$};
+  % Nominal floor E = 7/3 dashed line (clean empty band y in [0, 0.333] below)
+  \draw[dashed, gray!75] (0, 0.333) -- (2.95, 0.333);
+  \node[below right, text=gray!75!black] at (0.06, 0.31) {Random nominal floor $E \ge 7/3$};
 
-  % Deterministic Pareto line: P3(3,3) -> (0.7, 0.8), P2(4, 8/3) -> (1.7, 0.467), P1(5, 7/3) -> (2.7, 0.133)
-  \draw[thick, red!75!black] (0.7, 0.80) -- (1.7, 0.467) -- (2.7, 0.133);
+  % Deterministic Pareto line: P3(3,3) -> (0.7, 1.0), P2(8/3,4) -> (1.7, 0.667), P1(7/3,5) -> (2.7, 0.333)
+  \draw[thick, red!75!black] (0.7, 1.00) -- (1.7, 0.667) -- (2.7, 0.333);
 
-  % Randomized curve: P3(3,3) -> Q(11/3=3.667 -> 1.367, 23/9=2.556 -> 0.356) -> R(4 -> 1.7, 2.5 -> 0.30) -> P1(5 -> 2.7, 7/3 -> 0.133)
-  \draw[very thick, blue!75!black] (0.7, 0.80) -- (1.367, 0.356) -- (1.7, 0.30) -- (2.7, 0.133);
+  % Certified 2-segment interpolation (Coins.open_interval_realized: P3 -- R -- P1)
+  \draw[thick, dashed, blue!60!black] (0.7, 1.00) -- (1.7, 0.50);
+
+  % Tighter shared-parity randomized curve: P3 -> Q(23/9, 11/3) -> R(5/2, 4) -> P1(7/3, 5)
+  \draw[very thick, blue!75!black] (0.7, 1.00) -- (1.367, 0.556) -- (1.7, 0.50) -- (2.7, 0.333);
 
   % Shaded dominance region
-  \fill[blue!12, opacity=0.6] (0.7, 0.80) -- (1.367, 0.356) -- (1.7, 0.30) -- (2.7, 0.133) -- (1.7, 0.467) -- cycle;
+  \fill[blue!12, opacity=0.6] (0.7, 1.00) -- (1.367, 0.556) -- (1.7, 0.50) -- (2.7, 0.333) -- (1.7, 0.667) -- cycle;
 
-  % Points
-  \fill[red!75!black] (0.7, 0.80) circle (2.2pt) node[above right] {$P_3(3, 3)$};
-  \fill[red!75!black] (1.7, 0.467) circle (2.2pt) node[above right] {$P_2(\tfrac{8}{3}, 4)$};
-  \fill[red!75!black] (2.7, 0.133) circle (2.2pt) node[above right] {$P_1(\tfrac{7}{3}, 5)$};
+  % Points (labeled as (E, W) matching text)
+  \fill[red!75!black] (0.7, 1.00) circle (2.2pt) node[above right] {$P_3(3, 3)$};
+  \fill[red!75!black] (1.7, 0.667) circle (2.2pt) node[above right] {$P_2(\tfrac{8}{3}, 4)$};
+  \fill[red!75!black] (2.7, 0.333) circle (2.2pt) node[above] {$P_1(\tfrac{7}{3}, 5)$};
 
-  \fill[blue!75!black] (1.367, 0.356) circle (2.4pt);
-  \node[below left, text=blue!75!black, align=right] at (1.34, 0.34) {$Q(\tfrac{23}{9}, \tfrac{11}{3})$\\beats both coords of $P_2$};
+  \fill[blue!75!black] (1.367, 0.556) circle (2.4pt);
+  \node[below left, text=blue!75!black, align=right] at (1.35, 0.58) {$Q(\tfrac{23}{9}, \tfrac{11}{3})$\\beats both coords of $P_2$};
 
-  \fill[blue!75!black] (1.7, 0.30) circle (2.4pt);
-  \node[below, text=blue!75!black] at (1.85, 0.25) {$R(\tfrac{5}{2}, 4)$};
+  \fill[blue!75!black] (1.7, 0.50) circle (2.4pt);
+  \node[below, text=blue!75!black] at (1.78, 0.48) {$R(\tfrac{5}{2}, 4)$};
 
   % Legend
-  \node[anchor=west, align=left, draw=gray!50, fill=white, inner sep=3pt] at (1.75, 1.05) {
+  \node[anchor=west, align=left, draw=gray!50, fill=white, inner sep=3pt] at (1.62, 1.22) {
     \textcolor{red!75!black}{\textbf{---}} Deterministic frontier ($P_1,P_2,P_3$)\\
-    \textcolor{blue!75!black}{\textbf{---}} Randomized parity readout\\
-    \hspace{1.2em}(strict gain $\forall w \in (3,5)$)
+    \textcolor{blue!75!black}{\textbf{---}} Shared-parity randomized readout\\
+    \textcolor{blue!60!black}{\textbf{- - -}} \code{open\_interval\_realized} ($P_3$--$R$--$P_1$)
   };
 \end{tikzpicture}
-\caption{Exact $(W, E)$ Pareto frontier for 2-bit post-transition Moore controllers (\code{RollingMemory\_v2} Track~1). Every randomized distribution respects the $S_4$-certified floor $E \ge 7/3$, while coin-flipped parity readout strictly beats the collinear deterministic frontier on the entire open interval $W \in (3,5)$. (Companion Paper~1~\cite{companion2026moore} subsequently closes the $W \le 3$ boundary, proving $W_{\mathrm{obliv}}^* \ge 2\sqrt{3}-1$ under joint table draws.)}
+\caption{Exact $(W, E)$ Pareto frontier for 2-bit post-transition Moore controllers (\code{RollingMemory\_v2} Track~1; points are labeled in $(E, W)$ order to match the text). Every randomized distribution respects the $S_4$-certified floor $E \ge 7/3$, while shared-parity randomized readout (including $\mathsf{univ}$ interpolation on $W \in (3, 4)$) strictly beats the collinear deterministic frontier on the entire open interval $W \in (3,5)$. (Companion Paper~1~\cite{companion2026moore} subsequently closes the $W \le 3$ boundary, proving $W_{\mathrm{obliv}}^* \ge 2\sqrt{3}-1$ under joint table draws.)}
 \label{fig:pareto}
 \end{figure}
 
@@ -306,14 +309,14 @@ For any deterministic encoder mapping histories to memory codes $M$, the weighte
 \subsection{General One-Step Write--Preserve Bound and Online No-Write Theorem}
 Suppose a $K$-code encoder maps $(y, x) \mapsto q \in Q$ ($|Q| = K$), where $y$ represents information to preserve from the past and $x$ represents new input to write, with joint distribution $p_{yx}$. Let $d : Q \to Y$ and $e : Q \to X$ be readouts attempting to recover $y$ and $x$ from the same code $q$, with hit probabilities $\Ppres = \Pr[d(q) = y]$ and $\Pwrite = \Pr[e(q) = x]$.
 
-\begin{theorem}[Static Write--Preserve Bound --- \code{T3.hit\_cover}, \code{T3.bounded\_hits}, \code{T3.write\_preserve}, \code{T3.perfect\_requires}, \code{T3.parity\_point}, \code{T3.overwrite\_point}, \code{T3.correlated}]
+\begin{theorem}[Static Write--Preserve Bound --- \code{T3.hit\_cover}, \code{T3.bounded\_hits}, \code{T3.write\_preserve}, \code{T3.perfect\_requires}, \code{T3.stationary}, \code{T3.half\_trade}, \code{T3.parity\_point}, \code{T3.correlated}]
 \label{thm:wp}
 Every $K$-code encoder and pair of readouts $(d, e)$ satisfies
 \begin{equation}
   \Ppres + \Pwrite \;\le\; 1 + \Pr\bigl[(Y, X) \in \{(d(q), e(q)) : q \in Q\}\bigr] \;\le\; 1 + \min\bigl(1,\; K \max_{y,x} p_{yx}\bigr).
   \label{eq:wp}
 \end{equation}
-For two independent fair bits ($p_{yx} = 1/4$) and $K = 2$, the bound equals $3/2$, attained at $(2/3, 5/6)$ by parity (\code{T3.parity\_point}) and at $(1/2, 1)$ by overwrite (\code{T3.overwrite\_point}). Conversely, perfect correlation ($Y = X$) achieves $(1, 1)$ (\code{T3.correlated}).
+For two independent fair bits ($p_{yx} = 1/4$) and $K = 2$, the bound equals $3/2$. For a direct one-step encoder of $(Y, X)$ alone under $p_{yx} = 1/4$, deterministic hit probabilities are multiples of $1/4$ (e.g.\ $(1/2, 1)$ by overwrite, $(1, 1/2)$, or $(3/4, 3/4)$). For an online 1-bit update $q' = U(q, x)$ evaluated from the stationary pre-update prior of parity ($q' = x \land \neg q$, where $(q, x_{t-1})$ has weights $(0,0) \mapsto 1/2$, $(0,1) \mapsto 1/6$, $(1,1) \mapsto 1/3$ and marginal $(x_{t-1}, x_t)$ remains uniform $1/4$, \code{T3.stationary}), the same upper bound $3/2$ holds (\code{T3.half\_trade}) and is attained at $(2/3, 5/6)$ by parity (\code{T3.parity\_point}) and at $(1/2, 1)$ by overwrite, while \code{keep} ($q' = q$) achieves $(5/6, 1/2)$ on that single step. Conversely, perfect correlation ($Y = X$) achieves $(1, 1)$ (\code{T3.correlated}).
 \end{theorem}
 
 \begin{theorem}[Online No-Write Theorem --- \code{T3.retain\_blocks\_write}]
@@ -321,7 +324,7 @@ For two independent fair bits ($p_{yx} = 1/4$) and $K = 2$, the bound equals $3/
 Let $U : Q \times X \to Q$ be an online update on a finite code set $Q$. If a single readout $R : Q \to Q$ perfectly recovers the previous code for every input---that is, $\forall q, x,\; R(U(q,x)) = q$---then $q \mapsto U(q,y)$ is bijective on finite $Q$ and therefore $\forall q, x, y,\; U(q,x) = U(q,y)$: perfect online retention annihilates new-input write capacity completely.
 \end{theorem}
 
-\noindent\textbf{Bridge to Companion Paper~1.} Theorem~\ref{thm:wp} is a one-step static bound. In closed-loop infinite-horizon operation, the identity rule \code{keep} ($q' = q$) appears to achieve $(1, 1/2)$ on one step, yet its invariant distribution collapses to a constant state, dropping closed-loop preservation from $5/6$ to $1/2$. Companion Paper~1~\cite{companion2026moore} extends Theorem~\ref{thm:wp} into a complete Markov-chain classification of all 16 deterministic 1-bit update rules (\code{Track3ClosedLoop.lean}).
+\noindent\textbf{Bridge to Companion Paper~1.} Theorem~\ref{thm:wp} compares candidate rules for a \emph{single step} from a fixed pre-update prior. Under the parity stationary prior above, \code{keep} ($q' = q$) inherits $q$'s prior correlation with $x_{t-1}$ and achieves $(\Ppres, \Pwrite) = (5/6, 1/2)$ on one step; however, iterating \code{keep} in closed loop collapses its own invariant distribution to a constant state, dropping closed-loop preservation of $x_{t-1}$ from $5/6$ to $1/2$. Companion Paper~1~\cite{companion2026moore} extends Theorem~\ref{thm:wp} into a complete closed-loop Markov-chain classification of all 16 deterministic 1-bit update rules (\code{Track3ClosedLoop.lean}).
 
 % ==============================================================================
 \section{Track 4: Untrusted Search + Zero-Axiom Infinite-Horizon Certification (\code{T4.certify} $\to$ \code{T4v3})}

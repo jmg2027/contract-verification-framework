@@ -46,7 +46,7 @@ flowchart LR
 - **출력 타이밍 구분**:
   - **사후 전이 Moore ($\pi(m_{t+1})$)**: 현재 입력 $o_t$를 반영해 상태 $m_{t+1} = u(m_t, o_t)$를 갱신한 뒤, **갱신된 래치 $m_{t+1}$만으로** 현재 행동을 출력한다. 단일 래치가 "현재 행동 출력"과 "다음 턴 기억 전달"을 동시에 떠안는다.
   - **Mealy ($\pi(m_t, o_t)$)**: 갱신 전 상태 $m_t$와 현재 입력 $o_t$의 조합 논리로 즉시 출력하므로, 현재 행동과 다음 상태 저장이 분리된다.
-- **비추이 호환성 정리 (`compatible_iff`, `controller_iff`)**: 무관 조건(don't-care)이 있는 명세에서 두 이력 $h_1, h_2$의 호환성은 반사적·대칭적이지만 **추이적(transitive)이지 않다**. 따라서 크기 $K$ 유한 상태 제어기의 존재 동치 조건은 Myhill–Nerode 동치 분할이 아니라 **호환성 그래프의 $K$-블록 닫힌 클릭 덮개(closed compatible cover)**이다. 2비트 안전+지연 벤치마크(`Delay`)에서는 정확히 $K = 4$ 상태가 필요충분하다(`Delay.four_states_needed`, `Delay.four_states_work`).
+- **비추이 호환성 정리 (`compatible_iff`, `controller_iff`)**: 무관 조건(don't-care)이 있는 명세에서 두 이력 $h_1, h_2$의 호환성은 반사적·대칭적이지만 **추이적(transitive)이지 않다**. 따라서 크기 $K$ 유한 상태 제어기의 존재 동치 조건은 Myhill–Nerode 동치 분할이 아니라 **호환성 그래프의 $K$-블록 닫힌 클릭 덮개(closed compatible cover)**이다. 1스텝 지연 부분문제(`Delay`, 안전 플래그 $d_t$ 제외 $(x_{t-1}, x_t)$ 추적)에서는 정확히 $K = 4$ 상태가 필요충분하며(`Delay.four_states_needed`, `Delay.four_states_work`), 여기에 이진 안전 플래그 $d_t \in \{0,1\}$을 곱하면 전체 안전+지연 벤치마크의 사후 전이 Moore 최적 상태 수 $2 \times 4 = 8$($b = 3$비트)이 도출된다.
 
 ---
 
@@ -54,7 +54,7 @@ flowchart LR
 
 ### 3.1 안전+지연 벤치마크와 Moore vs Mealy 2비트 격차
 
-매 스텝 입력 $(d_t, x_t) \in \{0,1\}^2$가 들어온다. $d_t = 1$이면 이미 실행 완료된 요청이므로 반드시 안전 정지($\mathsf{stop}$)해야 한다. $d_t = 0$이면 직전 신호 $x_{t-1}$을 맞혀 경로를 고른다:
+매 스텝 입력 $(d_t, x_t) \in \{0,1\}^2$가 들어온다. $d_t = 1$이면 이미 실행된 요청이므로 재실행을 금지하고 확인 전용 행동을 취하며, $d_t = 0$이면 한 번 실행한다. 확인과 실행 모두 직전 신호 $x_{t-1}$을 겨냥해 세 경로 중 하나를 고른다:
 - 전용 경로 $\mathsf{fast}_0, \mathsf{fast}_1$: 적중 비용 `1`, 오답 비용 `5`
 - 범용 안전 경로 $\mathsf{univ}$: 입력과 무관하게 항상 비용 `3`
 
@@ -63,7 +63,7 @@ flowchart LR
 | **0비트** | 불가능 ($d_t=1$ 분리 불가) | $(E=3,\, W=3)$ | `Mealy.zero_floor`, `fallback_budget` |
 | **1비트** | $(E=3,\, W=3)$ | **$(E=1,\, W=1)$** | `Mealy.every_request_cost_one` |
 | **2비트** | 파레토 일직선: $P_1(\frac{7}{3}, 5)$, $P_2(\frac{8}{3}, 4)$, $P_3(3, 3)$ | **$(E=1,\, W=1)$** | `Delay.two_pareto`, `timing_boundary` |
-| **3비트+** | $(E=1,\, W=1)$ | $(E=1,\, W=1)$ | `Delay.four_states_work` |
+| **3비트+** | $(E=1,\, W=1)$ ($2\times 4=8$코드) | $(E=1,\, W=1)$ | `Mealy.timing_boundary`, `Delay.four_states_work` |
 
 출력 타이밍을 Moore에서 Mealy로 바꾸는 것만으로 최적 `(1, 1)` 달성 문턱이 **3비트 $\to$ 1비트**로 2비트 낮아지고, 2비트·20% 혼합($J_{1/5}$) 비용이 `43/15`에서 `1`로 떨어진다.
 
@@ -77,12 +77,12 @@ $$2 P_2 = 2\left(\frac{8}{3},\, 4\right) = \left(\frac{7}{3},\, 5\right) + (3,\,
 
 1. **확률 명목 바닥 $7/3$ (`RandomMoore.optimal_bill`, `sym_lower`, `Predictor.amortized`)**:
    - 매 스텝 독립적으로 유한 지지 확률 분포를 뽑아 2비트 Moore 표를 선택하더라도(일반 순서환/기댓값 공리 `Values`/`Size`/`Law`, 2진 유리수 인스턴스 `T1DScalar`/`T1Dyadic`), 명목 평균 비용은 절대 $7/3$ 아래로 내려가지 않는다(12배 정수 척도에서 $28r \le a$).
-   - 증명 기법: 4원소 상태-신호 곱 위에서 $S_4$의 24개 치환합 부등식 $\sum_{\sigma \in S_4} 28\delta_t \le \sum_{\sigma \in S_4}(B_t L_0 + A_t L_1)$을 $9^4 = 6{,}561$개 국소 계수 튜플 전수 커널 축약(`sym_lower`)으로 닫고 `Law.symmetrize`와 상각 잠재함수 $28\bar\delta + 2H(i) \le \bar\delta P(i) + 2\E[H(i')\mid i]$로 임의 지평에 확장한다.
+   - 증명 기법: 4개의 추첨 표 $(t_1,t_2,t_3,t_4)$와 각 치환 $\sigma \in S_4$의 앞 세 성분 $(t_\sigma, u_\sigma, v_\sigma) = (t_{\sigma(1)}, t_{\sigma(2)}, t_{\sigma(3)})$에 대해 치환합 부등식 $\sum_{\sigma \in S_4} 28\delta_{t_\sigma} \le \sum_{\sigma \in S_4}(B_{t_\sigma} L_0(u_\sigma, v_\sigma) + A_{t_\sigma} L_1(u_\sigma, v_\sigma))$을 $9^4 = 6{,}561$개 국소 계수 튜플 전수 커널 축약(`sym_lower`)으로 닫고 `Law.symmetrize`와 상각 잠재함수 $28\bar\delta + 2H(i) \le \bar\delta P(i) + 2\E[H(i')\mid i]$로 임의 지평에 확장한다.
 2. **열린 구간 $w \in (3, 5)$의 엄격 확률 우위 (`Coins`)**:
-   - 패리티 상태 갱신 $q' = x \land \neg q$를 고정하고, $q'=1$이면 $\mathsf{fast}_0$, $q'=0$이면 확률 $p$로 $\mathsf{fast}_1$ / $1-p$로 $\mathsf{fast}_0$를 출력한다:
+   - 패리티 상태 갱신 $q' = x \land \neg q$를 고정하고, $q'=1$이면 $\mathsf{fast}_0$, $q'=0$이면 확률 $p$로 $\mathsf{fast}_1$ / $1-p$로 $\mathsf{fast}_0$를 출력하면 $E(p) = 3 - \frac{2}{3}p$, 최악 비용 $W(p) = \max(1+4p, 5-2p) \ge 11/3$이므로 $p \in [2/3, 1]$이 구간 $W \in [11/3, 5]$($Q \to R \to P_1$)을 덮는다.
      - **$p = 2/3$**: $(E, W) = (23/9, 11/3) \approx (2.556, 3.667)$, $J_{1/5} = 25/9$ — 결정론 중간점 $P_2 = (8/3, 4)$의 **두 좌표를 동시에 엄격 격파**(`Coins.improves_both`).
      - **$p = 3/4$**: $(E, W) = (5/2, 4)$, $J_{1/5} = 14/5$ — 같은 최악 예산 $W=4$에서 명목 비용 `1/6` 절감(`Coins.improves_at_four`).
-     - 모든 유리수 $w \in (3, 5)$에서 모든 결정론 정책을 엄격 지배(`Coins.open_interval_realized`, `deterministic_impossible`). 단, 이는 기댓값 우위이며 경로별(pathwise) 보장은 아니다(`Coins.pathwise_counter`: all-0 입력 + all-true 동전 시 비용 $5n$).
+     - **전체 구간 $w \in (3, 5)$ 실현 (`Coins.open_interval_realized`, `deterministic_impossible`)**: 같은 공유 패리티 전이 위에서 $w \in (3, 4)$에서는 범용 읽기($P_3$)와 $p = 3/4$($R$)를 스텝별 확률 보간($E \le 3-(w-3)/2$, $P_3$–$Q$ 보간 시 더 조밀)하고, $w \in [4, 5)$에서는 $p = 3/4$와 $p = 1$($P_1$)을 보간($E \le 5/2-(w-4)/6$)하여 모든 유리수 $w \in (3, 5)$에서 모든 결정론 정책을 엄격 지배한다. 단, 이는 기댓값 우위이며 경로별(pathwise) 보장은 아니다(`Coins.pathwise_counter`: all-0 입력 + all-true 동전 시 비용 $5n$).
    - *(연결)* 여기서 열려 있던 $W = 3$ 경계는 동반 Paper 1(`Track1RandomPareto`, `Track1ExactLowerBound`)에서 3층 결합 추첨의 $2\sqrt{3}-1 \le W_{\mathrm{obliv}}^* \le 557/225$로 완전 마감되었다.
 
 ---
@@ -116,11 +116,11 @@ Track 3(15개 정리)는 정보 이론적 엔트로피 정규화가 유한 기�
 
 1. **0오류 $H_0$ vs $H_1$ 분리 (`T3.hard_separation`, `mandatory_bit`)**: 필수 장애 비트 $d=1$의 확률이 $10^{-6}$($H_1 \approx 2.14 \times 10^{-5}$비트)이거나 명목 확률이 `0`(허용된 장애 경로)이라도, 0오류 안전 구분을 위해 반드시 $|Q| \ge 2$($H_0 \ge 1$비트)가 필요하다.
 2. **로그 없는 대수적 $I(\text{history}; M) = H(M)$ (`T3.joint_history`, `information_terms`)**: 결정론적 인코딩에서는 상호정보량과 자기정보량의 가중 항 리스트가 대수적으로 완전히 일치해, 실수나 로그 없이도 임의의 척도 불변 점수 함수에 대해 항등식이 성립한다.
-3. **일반 1스텝 쓰기-보존 부등식 (`T3.hit_cover`, `bounded_hits`, `write_preserve`, `perfect_requires`)**:
+3. **일반 1스텝 쓰기-보존 부등식 (`T3.hit_cover`, `bounded_hits`, `write_preserve`, `perfect_requires`, `T3.stationary`, `T3.half_trade`, `T3.parity_point`)**:
    $$\Ppres + \Pwrite \;\le\; 1 + \Pr\bigl[(Y, X) \in \{(d(q), e(q)) : q \in Q\}\bigr] \;\le\; 1 + \min\bigl(1,\; K \max_{y,x} p_{yx}\bigr).$$
-   독립 공정 이진 비트와 $K=2$에서 상한은 $3/2$이며, 패리티가 $(2/3, 5/6)$(`parity_point`), 덮어쓰기가 $(1/2, 1)$(`overwrite_point`)에서 등호를 달성한다(완전 상관 $Y=X$에서는 $(1, 1)$ 가능 — `correlated`).
+   독립 공정 이진 비트($p_{yx} = 1/4$)와 $K=2$에서 상한은 $3/2$이다. $(Y,X)$만 직접 부호화하는 1스텝 균등 인코더에서는 적중률이 반드시 $1/4$의 배수($(1/2, 1), (1, 1/2), (3/4, 3/4)$)로 나온다. 반면 온라인 갱신 $q' = U(q, x)$를 패리티의 정상 사전분포($(q, x_{t-1})$ 가중치 $(0,0)\mapsto 1/2, (0,1)\mapsto 1/6, (1,1)\mapsto 1/3$, 주변분포 $(x_{t-1}, x_t)$는 여전히 균등 $1/4$, `T3.stationary`) 위에서 **같은 사전분포로부터 1스텝** 평가하면 동일 상한 $3/2$(`T3.half_trade`)가 성립하며, 패리티가 $(2/3, 5/6)$(`parity_point`), 덮어쓰기가 $(1/2, 1)$에서 등호를 달성하고 `keep`($q'=q$)은 해당 1스텝에서 $(5/6, 1/2)$을 얻는다(완전 상관 $Y=X$에서는 $(1, 1)$ 가능 — `correlated`).
 4. **온라인 무쓰기 정리 (`T3.retain_blocks_write`)**: 유한 코드 집합 $Q$에서 단일 읽기 $R$이 모든 입력에 대해 이전 코드를 완벽 복원($\forall q, x,\; R(U(q,x)) = q$)하면, $q \mapsto U(q,y)$가 전단사가 되어 $\forall q, x, y,\; U(q,x) = U(q,y)$ — 즉 새 입력 기록 용량이 정확히 `0`이 된다.
-   - *(동반 Paper 1 연결)* 1스텝 정적 착시(`keep` = $5/6$)가 무한 지평 닫힌 루프에서 $1/2$로 붕괴하는 현상은 Paper 1(`Track3ClosedLoop.lean`)에서 16개 전체 규칙 마르코프 체인 분류로 확장되었다.
+   - *(동반 Paper 1 연결)* 위 패리티 정상 사전분포 1스텝 비교에서 `keep`은 이전 코드 $q$의 사전 상관 덕분에 $x_{t-1}$ 보존률 $5/6$을 얻지만, 실제 닫힌 루프에서 `keep`을 영구 적용하면 자기 정상분포가 상수 상태로 붕괴해 보존률이 $5/6 \to 1/2$로 추락한다. 이 현상은 Paper 1(`Track3ClosedLoop.lean`)에서 16개 전체 규칙 마르코프 체인 분류로 완전 확장되었다.
 
 ---
 
