@@ -1,5 +1,5 @@
 # Contract Verification Framework — 종합 기술 및 리뷰 리포트
-*(Standalone Zero-Context Review Package · v1.2 Public Edition · 2026-12-25)*
+*(Standalone Zero-Context Review Package · v1.3 Public Edition · 2026-12-25)*
 
 > **이 문서의 목적**: 이전 배경 맥락이 전혀 없는 **제3자 리뷰어(형식 검증·OS/분산 시스템·Rust·하드웨어 검증 전문가)**가 이 단일 문서와 저장소 소스만으로 원래 문제의식부터 형식 증명(`RollingMemory_v2` · `nlc-v02` · `nlc-v03`), Rust/Kani 참조 구현 및 macOS APFS 실측(`ref-impl`), 실운영 시스템 감사 사례까지의 전 과정을 비판적으로 검토하고 재현할 수 있도록 작성한 공개 정본입니다.
 >
@@ -18,8 +18,8 @@ AI 코딩 에이전트가 대부분의 코드를 작성하는 로컬 데몬(macO
 flowchart TD
     L0["Layer 0 · 원형 이론 (RollingMemory_v2)\n제한 기억 제어기 · T4.certify · NL2Contract v0.1\nLean 4 공개 정리 386개 · 공리 0"]
     L1["Layer 1 · G-first 단일 요청 OS 복구 (nlc-v02)\nmacOS 공식 계약 연역 · U4 보고 진행성 · Lock-Before-Read\n비대칭 F_FULLFSYNC · Split-Brain 금지 · 전칭 복구\nLean 4 공개 정리 18개 · 공리 0 · 오류 주입 6/6"]
-    L2["Layer 2 · Rust/Kani 참조 구현 & macOS APFS 실측 (ref-impl)\nnlc-core (Kani 6/6 · cover 21/21 · SpecBisim) + nlc-macos-ref\n번들 SQLite 3.54.1 · flock · posix_spawn · 10종 결함 주입 15/15\n실측 APFS c_fsync/c_cache ≈ 41~66배 · 물리 경계 6종 포착"]
-    L3["Layer 3 · 다중 요청 통합 이론 (nlc-v03)\nT4v3 (ε-slack + 전역 Dual 하한 + α-BWC 지배) · SpecBisim\nAPFS 실측(갭 ≤ 71 µs) & 쿼터 라우팅(1비트 28% 절감) · U3 · POSIX link() 묘비\nLean 4 공개 정리 32개 · 공리 0 · 의미론적 오류 주입 8/8"]
+    L2["Layer 2 · Rust/Kani 참조 구현 & macOS APFS 실측 (ref-impl)\nnlc-core (Kani 6/6 · cover 21/21 · SpecBisim) + nlc-macos-ref\n번들 SQLite 3.54.1 · strict_vfs(폴백 0) · tree.lock · 12종 결함 주입 15/15\n실측 APFS c_fsync/c_cache ≈ 41~66배 · 물리 경계 8종 봉인"]
+    L3["Layer 3 · 다중 요청·닫힌 루프 통합 이론 (nlc-v03)\nT4v3 (ε-slack + 전역 Dual + α-BWC) · SpecBisim · Track 3 닫힌 루프(16규칙)\nAPFS 실측(갭 ≤ 71 µs) & 쿼터 라우팅(1비트 28% 절감) · U3 · POSIX link() 묘비\nLean 4 공개 정리 37개 · 공리 0 · 의미론적 오류 주입 9/9"]
     L4["Layer 4 · 실전 운영 코드 감사 사례 (익명화)\n로컬 Rust 데몬 8건 (Critical 3) + 파일 기반 비동기 워커 4건 (Critical 2)\n실운영 아카이브 영수증 덮어쓰기 사고 흔적 포착"]
 
     L0 --> L1
@@ -36,8 +36,8 @@ flowchart TD
 | :--- | :--- | :---: | :--- | :--- |
 | **Layer 0** | [RollingMemory_v2/](RollingMemory_v2/) | 70 Lean 모듈 | Lean 4.16.0 & 4.33.1 **386/386 공리 0**, 오류 주입 12/12 | 원형 이론 정본 |
 | **Layer 1** | [nlc-v02/](nlc-v02/) | 2,373줄 (3 Lean 모듈) | Lean 4.16.0 & 4.33.1 **18/18 공리 0**, 오류 주입 6/6 | 외부 리뷰 4대 지적 반영 후 동결 |
-| **Layer 2** | [ref-impl/](ref-impl/) | ~2,740줄 (2 Rust 크레이트) | `clippy -D warnings` 0, 정적 감사 0건, **Kani 6/6 (21/21 cover, Lean↔Rust 전수 동치 포함)**, 10종 결함 주입 15/15 병렬 스트레스 PASS | `Drop` 전용 close + `unlock_and_close()`, 부모 디렉터리 `F_FULLFSYNC` + `journal_size_limit` 반영 |
-| **Layer 3** | [nlc-v03/](nlc-v03/) | 6 Lean 모듈 | Lean 4.16.0 & 4.33.1 **32/32 공리 0**, `SpecBisim` 교차 검증 PASS, 의미론적 오류 주입 8/8 | POSIX `link()` 묘비 프로토콜 + 0/1비트 쿼터 라우팅 플랜트 포함 |
+| **Layer 2** | [ref-impl/](ref-impl/) | ~3,450줄 (2 Rust 크레이트) | `clippy -D warnings` 0, 정적 감사 0건, **Kani 6/6 (21/21 cover, Lean↔Rust 전수 동치 포함)**, 12종 결함 주입 15/15 병렬 스트레스(180/180) PASS | 커스텀 `"nlc_strict_fullfsync"` VFS(폴백 차단) + `tree.lock` 고아 손자 감지기 + `Drop` 전용 close + 부모 디렉터리 `F_FULLFSYNC` |
+| **Layer 3** | [nlc-v03/](nlc-v03/) | 7 Lean 모듈 | Lean 4.16.0 & 4.33.1 **37/37 공리 0**, `SpecBisim` 교차 검증 PASS, 의미론적 오류 주입 9/9 | `Track3ClosedLoop` 16개 1비트 규칙 닫힌 루프 완전 분류 + POSIX `link()` 묘비 + 쿼터 라우팅 플랜트 |
 | **Layer 4** | 본 리포트 §6 | 익명화 사례 연구 | 로컬 Rust 데몬 **8건(Critical 3)** + 파일박스 비동기 워커 **4건(Critical 2)** 확인 | `otool -L` 바이너리 검사 및 디스크 포렌식 증거 기반 |
 
 ### 0.5 기호·약어 정의 박스 (Zero-Context 독해용)
@@ -125,10 +125,12 @@ flowchart TD
 - **`nlc-core` (순수 코어, `unsafe_code = "forbid"`, Tier 3 Kani)**: [lib.rs](ref-impl/crates/nlc-core/src/lib.rs)
   - `ReqId` 검증 뉴타입(`[A-Za-z0-9_-]{1,64}`), `HostLockProof` 타입상태(락 없이 `plan_recovery` 호출 자체 컴파일 불가), `WalState` 단조 전이 및 `CleanFailed` 분류, `validate_host_intent_pragmas` & `validate_child_barrier_pragmas` Fail-Closed 검증.
   - **Kani CBMC 6/6 하네스 성공 · 0 실패 · 21/21 `kani::cover!` 도달 확인** (12스텝 유계 상태 머신 + **`kani_bisimulation_matches_lean_spec_table`로 Lean `SpecBisim` 진리표 5+25항목 전수 동치 증명 포함**).
-- **`nlc-macos-ref` (초박형 macOS 셸, `unsafe`는 [sys.rs](ref-impl/crates/nlc-macos-ref/src/sys.rs) 단독 격리)**: [ledger.rs](ref-impl/crates/nlc-macos-ref/src/ledger.rs) · [lib.rs](ref-impl/crates/nlc-macos-ref/src/lib.rs) · [main.rs](ref-impl/crates/nlc-macos-ref/src/main.rs)
+- **`nlc-macos-ref` (초박형 macOS 셸, `unsafe`는 [sys.rs](ref-impl/crates/nlc-macos-ref/src/sys.rs) · [strict_vfs.rs](ref-impl/crates/nlc-macos-ref/src/strict_vfs.rs) 격리)**: [ledger.rs](ref-impl/crates/nlc-macos-ref/src/ledger.rs) · [lib.rs](ref-impl/crates/nlc-macos-ref/src/lib.rs) · [main.rs](ref-impl/crates/nlc-macos-ref/src/main.rs)
   - `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`, 정적 감사(`unwrap`/`expect`/`panic`/무근거 `unsafe` 0건), `cargo test` 전원 통과.
+  - **커스텀 `"nlc_strict_fullfsync"` SQLite VFS ([strict_vfs.rs](ref-impl/crates/nlc-macos-ref/src/strict_vfs.rs))**: 모든 자식 장벽 커넥션(`init_database`, `Started`, `Receipt`, `Quarantine`, `CleanFailed`)이 기본 `"unix"` VFS를 감싸 `xSync`에서 직접 `fcntl(fd, F_FULLFSYNC, 0)`을 호출하고 실패 시 조용한 `fsync()` 폴백 없이 즉시 `SQLITE_IOERR_FSYNC`로 fail-closed 차단(공개 `sqlite3_vfs`/`sqlite3_io_methods` C ABI만 사용, 내부 구조체 비의존).
+  - **2차 `tree.lock` (`TREE_LOCK_FD = 4`) 고아 손자 감지기**: 래퍼 전용 `req.lock`(fd 3, `FD_CLOEXEC` 설정)과 별개로 손자까지 상속되는 `tree.lock`(fd 4, `FD_CLOEXEC` 해제)을 결합해, 래퍼 단독 `SIGKILL` 후에도 손자가 워크스페이스에서 실행 중이면 호스트가 조기 `Quarantined` 대신 `OrphanGrandchildRunning`을 반환해 작업 충돌을 차단.
   - **초기화 부모 디렉터리 순수 `F_FULLFSYNC` (`sync_dir_fullfsync`) + `PRAGMA journal_size_limit = 64 MiB`**: Rust `File::sync_all()`(폴백 없는 순수 `F_FULLFSYNC`)로 원장 디렉터리 초기 플러시 및 미지원 마운트(`ENOTTY`/`ENOTSUP`) 사전 차단을 강제하고, `FlockGuard::drop`은 오직 `close(fd)`만 수행하며 비스폰 해제 경로에서만 명시적 `guard.unlock_and_close()`를 호출하도록 언와인드 안전성을 강화. 이미 격리된 행(`row.quarantined == true`)은 불필요한 `F_FULLFSYNC` 재쓰기 없이 단락.
-  - **10종 실전 macOS 결함 주입 테스트** ([fault_injection.rs](ref-impl/crates/nlc-macos-ref/tests/fault_injection.rs)) × **연속 병렬 스트레스 통과**:
+  - **12종 실전 macOS 결함 주입 테스트** ([fault_injection.rs](ref-impl/crates/nlc-macos-ref/tests/fault_injection.rs)) × **15회 연속 병렬 스트레스(180/180) 통과**:
     1. 정상 생명주기 + `dladdr` 동일 이미지(`dli_fbase`) 번들 SQLite 3.54.1 검증 + PRAGMA 검증
     2. `Started` 전 `SIGKILL` → 무격리 안전 재시도 → `C = 1`
     3. `Started` 후 부수효과 전 `SIGKILL` → `Quarantined`, `C = 0`
@@ -139,6 +141,8 @@ flowchart TD
     8. 12-way 동시 워커 `SQLITE_BUSY` 경합 → 12/12 `ReportedOk`, 오격리 0건
     9. 반복 `CrashBeforeStarted` 루프의 `host_run_to_resolution` 타임아웃(`WNOHANG`) 유계 종료
     10. 이미 `Quarantined`된 행에 대한 `Started → Terminal` DB 수준 Split-Brain 거부(`CHECK` + 트랜잭션 가드)
+    11. 래퍼 단독 `SIGKILL` + 생존 손자(`/bin/sleep 0.6`) → 호스트 `OrphanGrandchildRunning` 감지 → 손자 종료 후 `Quarantined` 수렴
+    12. `"nlc_strict_fullfsync"` VFS 직접 `F_FULLFSYNC` 호출 카운트 확인 + 스레드 국소 오류 주입 시 `fsync()` 폴백 없이 즉시 `SQLITE_IOERR_FSYNC` fail-closed 거부
 
 ### 4.2 실구현 & 적대적 리뷰에서 포착·확정된 6대 물리 경계 규약
 1. **커넥션 종료 후 스폰 & 호스트 체크포인트 `F_FULLFSYNC`**: 호스트는 `Intent` 트랜잭션 커밋·커넥션 `drop` 후 `posix_spawn`을 호출하며, 호스트 커넥션에도 `PRAGMA checkpoint_fullfsync = ON`을 켜 자동 체크포인트가 자식 장벽 프레임을 `F_FULLFSYNC` 없이 본 DB에 쓰는 구멍을 차단.
@@ -160,7 +164,7 @@ flowchart TD
 
 ---
 
-## 5. Layer 3: 다중 요청 통합 이론 ([nlc-v03/](nlc-v03/), 32개 정리 · 공리 0)
+## 5. Layer 3: 다중 요청·닫힌 루프 통합 이론 ([nlc-v03/](nlc-v03/), 37개 정리 · 공리 0)
 
 1. **`T4v3` 범용 Primal($\epsilon$-slack) + 전역 Dual + $\alpha$-BWC 검증기 — [T4v3Cert.lean](nlc-v03/T4v3Cert.lean) (10개 정리)**:
    - `low ≤ high` $\epsilon$-slack 구간으로 13자리 분모 폭발 없이 `scale = 1` 정수 증명서 지원.
@@ -189,6 +193,12 @@ flowchart TD
 6. **경량 기계적 Lean ↔ Rust 전이표 전수 동치 검증 — [SpecBisim.lean](nlc-v03/SpecBisim.lean) (2개 정리 + `lean --run` 교차 검사)**:
    - Lean 4에서 증명된 5상태 복구 진리표 + 25항목 단조 전이표를 `lean --run SpecBisim.lean`으로 추출해 `nlc-v03/verify.sh`가 `nlc-core`의 상수 테이블과 대조하고, `nlc-core`의 `cargo test` 및 `cargo kani`(`kani_bisimulation_matches_lean_spec_table`)가 Rust 구현 함수와 전수 일치함을 기계적으로 검증.
 
+7. **Track 3 닫힌 루프 동적 쓰기-보존 한계 — [Track3ClosedLoop.lean](nlc-v03/Track3ClosedLoop.lean) (5개 정리 · `M9` 변조 거부)**:
+   - `RollingMemory_v2` Track 3의 1스텝 정적 비교 착시(`keep`이 `5/6`처럼 보임)를 해소하고, **모든 16개 결정론적 1비트 갱신 규칙**과 모든 읽기 함수 `(d, e)`의 무한 지평 정상상태 마르코프 체인을 정확히 분류:
+     - **4개 패리티 계열 규칙**(`q' = x ∧ ¬q` 등 `A+B=3`): 유일한 닫힌 루프 보존 상한 **`(P_preserve, P_write) = (2/3, 5/6)`** (합 `3/2`).
+     - **2개 덮어쓰기 규칙**(`q' = x`, `¬x`): **`(1/2, 1)`** (합 `3/2`).
+     - **나머지 10개 규칙**(`keep`, `flip`, `XOR`, `XNOR`, `OR`, `AND`, 상수): 모두 **`(1/2, 1/2)`** (합 `≤ 1`)로 붕괴 — 특히 `keep`은 1스텝 정적 `5/6`에서 닫힌 루프 `1/2`로 급락함을 공리 0 Bellman 증명서로 봉인(`closed_loop_preserve_ceiling`, `closed_loop_non_parity_preserve_half`, `closed_loop_sum_ceiling`, `closed_loop_trivial_collapse`, `closed_loop_pareto_attained`).
+
 ---
 
 ## 6. Layer 4: 실전 운영 코드 감사 사례 연구 (익명화)
@@ -212,14 +222,12 @@ flowchart TD
 
 1. **Lean ↔ Rust 정제 경계 *(순수 코어 전수 동치 완료 · 전체 AST/OS 정제는 잔여)***:
    - 순수 결정 코어(`plan_recovery`, `can_transition_to`)는 [SpecBisim.lean](nlc-v03/SpecBisim.lean) + `nlc-core` Kani/단위 테스트로 유한 도메인(5 + 25) 100% 전수 동치를 기계적으로 닫았다. 다만 `sys.rs` `unsafe` 셸과 SQLite C 엔진 자체에 대한 전체 기계 정제 증명(Aeneas/Verus)은 잔여 TCB다.
-2. **실제 물리 전원 차단(`D2 OS Reboot`) & 런타임 SQLite VFS 폴백 검출**:
-   - 초기화 시점 부모 디렉터리 순수 `F_FULLFSYNC` (`sync_dir_fullfsync`)는 추가했으나, 런타임 매 커밋 중 업스트림 SQLite `os_unix.c`의 `F_FULLFSYNC → fsync()` 조용한 폴백을 원천 차단하는 커스텀 `sqlite3_vfs` 래퍼 등록과 물리 강제 전원 차단 시험은 잔여 과제다.
-3. **고아 손자 프로세스 백그라운드 지속 (`I-G2c` 래퍼 단독 `SIGKILL` 시)**:
-   - `I-G2c`(`FD_CLOEXEC`)는 손자 프로세스의 `flock` 영구 점유 데드락을 막지만, 부수효과 실행 중 래퍼만 `SIGKILL`되면 손자가 백그라운드에서 계속 동작할 수 있다. 실운영에서는 2차 `tree.lock` 또는 `POSIX_SPAWN_SETPGROUP` + `-pgid` 정리를 결합해야 조기 격리·슬롯 재사용 충돌을 원천 방지할 수 있다.
-4. **`SlidingWindowU3`의 비동기 완료 역전 & 단조 TTL + 배압 확장**:
+2. **실제 물리 전원 차단(`D2 OS Reboot`) 시험 *(런타임 VFS 폴백 & 고아 손자 경계는 v1.3에서 해소)***:
+   - 런타임 `"nlc_strict_fullfsync"` VFS 래퍼(조용한 `fsync()` 폴백 차단)와 2차 `tree.lock` 고아 손자 감지기(`OrphanGrandchildRunning`)는 `ref-impl` v1.3에서 구현·결함 주입 검증을 마쳤다. 잔여 물리 TCB는 실제 하드웨어 강제 전원 차단 시험(SSD/APFS 컨트롤러의 `F_FULLFSYNC` 준수)이다.
+3. **`SlidingWindowU3`의 비동기 완료 역전 & 단조 TTL + 배압 확장**:
    - 현재 `SlidingWindowU3.lean`은 순시 도착 + 리프레시 FIFO(LRU) 모델이다. 실전 다중 요청 원장용 "활성/격리 행 비퇴거 분리 + 종결 행 단조 TTL & `K_max` Fail-Closed 배압" 정식화는 후속 과제다.
-5. **남은 순수 이론 과제 (`RollingMemory_v2` 계승)**:
-   - 2비트 확률 Moore 파레토 하한(현재는 달성 구성만 증명), Track 3 닫힌 루프 동적 쓰기-보존 한계, `T4v3` `scale` 필드의 산술 식 직접 통합.
+4. **남은 순수 이론 과제 (`RollingMemory_v2` 계승)**:
+   - Track 3 닫힌 루프 동적 쓰기-보존 한계는 `Track3ClosedLoop.lean`(5개 정리)으로 완전 해소되었다. 마지막 핵심 미해결 순수 이론은 **Track 1 2비트 확률 Moore 파레토 하한**(`W = 3` 경계 결정 및 일반 `(E, W)` 파레토 하한)이다.
 
 ---
 
@@ -232,10 +240,10 @@ flowchart TD
 # 1. Layer 1 (nlc-v02: Lean 4.16.0 & 4.33.1, 18/18 0공리, 6/6 오류 주입 거부)
 ./nlc-v02/verify.sh
 
-# 2. Layer 3 (nlc-v03: Lean 4.16.0 & 4.33.1, 32/32 0공리, SpecBisim 교차 검증, 8/8 의미론적 오류 주입 거부)
+# 2. Layer 3 (nlc-v03: Lean 4.16.0 & 4.33.1, 37/37 0공리, SpecBisim 교차 검증, 9/9 의미론적 오류 주입 거부)
 ./nlc-v03/verify.sh
 
-# 3. Layer 2 (ref-impl: 표준 Cargo 검증 + 10종 결함 주입 + Kani Tier 3 6/6 · 21/21 cover)
+# 3. Layer 2 (ref-impl: 표준 Cargo 검증 + 12종 결함 주입 + Kani Tier 3 6/6 · 21/21 cover)
 ( cd ./ref-impl \
   && cargo fmt --all -- --check \
   && cargo clippy --all-targets -- -D warnings \
@@ -247,7 +255,7 @@ flowchart TD
 
 ## 9. 외부 리뷰어에게 던지는 구체적 질문 (Review Prompts)
 
-1. **형식 건전성**: `nlc-v02`(18개) 및 `nlc-v03`(32개)의 공개 정리 명세에 남은 공집합화(vacuity)·증명 무관성 퇴화·누락된 필수 가설이 있는가?
-2. **OS/SQLite 잔여 경계**: §7의 잔여 과제인 런타임 커스텀 `sqlite3_vfs` 래퍼(업스트림 `os_unix.c`의 `F_FULLFSYNC → fsync()` 조용한 폴백 차단)와 고아 손자 프로세스 방어(`tree.lock` / `POSIX_SPAWN_SETPGROUP`) 외에 macOS APFS + SQLite WAL + `flock` + `posix_spawn` 조합에서 놓친 치명적 엣지 케이스가 있는가?
+1. **형식 건전성**: `nlc-v02`(18개) 및 `nlc-v03`(37개, `Track3ClosedLoop` 포함)의 공개 정리 명세에 남은 공집합화(vacuity)·증명 무관성 퇴화·누락된 필수 가설이 있는가?
+2. **OS/SQLite 잔여 경계**: 커스텀 `"nlc_strict_fullfsync"` VFS(비폴백 `F_FULLFSYNC`)와 2차 `tree.lock` 고아 손자 감지기까지 봉인한 현재 `ref-impl`에서, 실제 macOS APFS + SQLite WAL + `flock` + `posix_spawn` 조합에 남은 치명적 엣지 케이스가 있는가?
 3. **다중 요청 & 스테이징 확장 설계**: 파일박스 무서버 `link()` 묘비 프로토콜의 워커 외부 부수효과 에포크 스테이징과 `U3` 단조 TTL + `K_max` 배압 정식화 중 실운영 신뢰성 대비 우선순위는 어떻게 잡는 것이 타당한가?
 4. **학술·공학 포지셔닝**: 이 4계층 양방향 폐루프(`G-first Lean 0공리 연역 ↔ Kani/SpecBisim Rust 코어 ↔ 실전 OS 결함 주입 & 실측 ↔ 운영 코드 감사`)에서 가장 독창적이거나 보강해야 할 연결 고리는 무엇인가?

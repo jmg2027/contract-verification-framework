@@ -4,6 +4,7 @@ import QuotaCooldownPlant
 import SlidingWindowU3
 import MailboxFencing
 import SpecBisim
+import Track3ClosedLoop
 
 #print axioms T4v3.sound
 #print axioms T4v3.safety
@@ -42,3 +43,9 @@ import SpecBisim
 
 #print axioms SpecBisim.spec_started_never_retries
 #print axioms SpecBisim.spec_transitions_strictly_increasing
+
+#print axioms Track3ClosedLoop.closed_loop_preserve_ceiling
+#print axioms Track3ClosedLoop.closed_loop_non_parity_preserve_half
+#print axioms Track3ClosedLoop.closed_loop_sum_ceiling
+#print axioms Track3ClosedLoop.closed_loop_trivial_collapse
+#print axioms Track3ClosedLoop.closed_loop_pareto_attained

@@ -27,7 +27,7 @@ strip_comments() {
   ' "$1"
 }
 
-for f in T4v3Cert.lean MultiReqMacOS.lean QuotaCooldownPlant.lean SlidingWindowU3.lean MailboxFencing.lean SpecBisim.lean Audit.lean; do
+for f in T4v3Cert.lean MultiReqMacOS.lean QuotaCooldownPlant.lean SlidingWindowU3.lean MailboxFencing.lean SpecBisim.lean Track3ClosedLoop.lean Audit.lean; do
   if strip_comments "$SRC/$f" | grep -En '\b(sorry|admit|axiom|native_decide|unsafe|implemented_by|extern)\b' >/dev/null 2>&1; then
     echo "FAIL: forbidden token found in $f"
     exit 1
@@ -42,22 +42,22 @@ run_version() {
   trap 'rm -rf "$tmp"' EXIT
 
   # 2. Clean build with -DwarningAsError=true
-  for m in T4v3Cert MultiReqMacOS QuotaCooldownPlant SlidingWindowU3 MailboxFencing SpecBisim; do
+  for m in T4v3Cert MultiReqMacOS QuotaCooldownPlant SlidingWindowU3 MailboxFencing SpecBisim Track3ClosedLoop; do
     LEAN_PATH="$tmp" "$lean_bin" -DwarningAsError=true -o "$tmp/${m}.olean" "$SRC/${m}.lean"
   done
 
-  # 3. Axiom audit: all 32 public theorems must have 0 axioms
+  # 3. Axiom audit: all 37 public theorems must have 0 axioms
   audit_out="$tmp/audit.txt"
   LEAN_PATH="$tmp" "$lean_bin" "$SRC/Audit.lean" > "$audit_out"
   total="$(wc -l < "$audit_out" | tr -d ' ')"
   zero_ax="$(grep -c 'does not depend on any axioms$' "$audit_out" || true)"
-  if [ "$total" != "32" ] || [ "$zero_ax" != "32" ]; then
-    echo "FAIL ($ver): expected 32/32 zero-axiom theorems, got $zero_ax/$total"
+  if [ "$total" != "37" ] || [ "$zero_ax" != "37" ]; then
+    echo "FAIL ($ver): expected 37/37 zero-axiom theorems, got $zero_ax/$total"
     cat "$audit_out"
     rm -rf "$tmp"
     exit 1
   fi
-  echo "[OK] Lean $ver: 6 modules clean (0 warnings), 32/32 public theorems 0 axioms"
+  echo "[OK] Lean $ver: 7 modules clean (0 warnings), 37/37 public theorems 0 axioms"
 
   # 4. Mechanical Lean <-> Rust Bisimulation Truth-Table Cross-Check (`lean --run SpecBisim.lean`)
   bisim_out="$(LEAN_PATH="$tmp" "$lean_bin" --run "$SRC/SpecBisim.lean")"
@@ -126,7 +126,13 @@ TRANSITIONS=0,1,0,0,0,0,0,1,0,1,0,0,0,1,0,0,0,0,0,0,0,0,0,0,0"
     echo "FAIL ($ver): M8 mutation unexpectedly passed"; rm -rf "$tmp"; exit 1
   fi
 
-  echo "[OK] Lean $ver: 8/8 semantic negative mutations rejected"
+  # M9: Mutate Track3ClosedLoop parity preservation ceiling 8 -> 7 (below exact 8/12 = 2/3!)
+  sed 's/| \.parity    => 8  -- 8\/12 = 2\/3/| .parity    => 7/' "$SRC/Track3ClosedLoop.lean" > "$tmp/M9.lean"
+  if LEAN_PATH="$tmp" "$lean_bin" "$tmp/M9.lean" >/dev/null 2>&1; then
+    echo "FAIL ($ver): M9 mutation unexpectedly passed"; rm -rf "$tmp"; exit 1
+  fi
+
+  echo "[OK] Lean $ver: 9/9 semantic negative mutations rejected"
   rm -rf "$tmp"
   trap - EXIT
 }

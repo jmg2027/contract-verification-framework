@@ -2,9 +2,9 @@
 //!
 //! All `unsafe` blocks in `nlc-macos-ref` are strictly isolated in this module with `// SAFETY:` proofs.
 
-// SAFETY: `sys.rs` is the sole macOS syscall FFI boundary (`flock`, `fcntl`, `fstat`, `posix_spawn`,
+// SAFETY: `sys.rs` is the macOS syscall FFI boundary (`flock`, `fcntl`, `fstat`, `posix_spawn`,
 // `waitpid`, `raise`, `dladdr`); every `unsafe` block below carries an individual `// SAFETY:` proof,
-// and all other modules (`nlc-core`, `ledger.rs`, `lib.rs`, `main.rs`) contain zero `unsafe`.
+// and all core/driver modules (`nlc-core`, `ledger.rs`, `lib.rs`, `main.rs`) contain zero `unsafe`.
 #![allow(unsafe_code)]
 
 use std::ffi::{CStr, CString, c_char, c_void};
@@ -20,8 +20,13 @@ use std::time::{Duration, Instant};
 
 use nlc_core::HostLockProof;
 
-/// Fixed file descriptor slot inherited by the spawned child process for `flock` continuity (`G2`).
+/// Fixed file descriptor slot inherited by the spawned child process for wrapper-only `flock` (`G2`).
+/// Child seals this FD with `FD_CLOEXEC` immediately upon entry (`I-G2c`).
 pub const CHILD_LOCK_FD: RawFd = 3;
+
+/// Fixed file descriptor slot inherited by the child AND intentionally left WITHOUT `FD_CLOEXEC`
+/// so descendant grandchildren inherit `tree.lock` (`OrphanGrandchildRunning` guard).
+pub const TREE_LOCK_FD: RawFd = 4;
 
 /// RAII guard tying [`HostLockProof`] strictly to the lifetime of the owned `flock` descriptor.
 ///
@@ -124,11 +129,15 @@ pub fn open_and_try_lock(lock_path: &Path) -> io::Result<FlockAttempt> {
 /// Result of `libc::posix_spawn` (`G3 [Apple-XNU]`).
 #[derive(Debug)]
 pub enum SpawnOutcome {
-    /// Child process spawned and inherited `CHILD_LOCK_FD`; host's own FD has already been closed (`I-G2a`).
+    /// Child process spawned and inherited `CHILD_LOCK_FD` + `TREE_LOCK_FD`; host's own FDs are already closed (`I-G2a`).
     Spawned(libc::pid_t),
     /// Atomic `G3` kernel rejection (`C = 0` guaranteed; no child exists).
-    /// Returns the still-locked `FlockGuard` so the host can persist `CleanFailed` WHILE holding `flock`!
-    CleanReject { errno: i32, guard: FlockGuard },
+    /// Returns both still-locked `FlockGuard`s so the host can persist `CleanFailed` WHILE holding `flock`!
+    CleanReject {
+        errno: i32,
+        lock_guard: FlockGuard,
+        tree_guard: FlockGuard,
+    },
 }
 
 struct SpawnFileActions {
@@ -195,14 +204,14 @@ impl Drop for SpawnAttr {
     }
 }
 
-/// Ensures `src_fd != CHILD_LOCK_FD` so `posix_spawn_file_actions_adddup2(src_fd, CHILD_LOCK_FD)`
-/// ALWAYS clears `FD_CLOEXEC` in the child while keeping `O_CLOEXEC` on the host's own FD.
-fn relocate_fd_off_target(lock_fd: OwnedFd, forbidden: RawFd) -> io::Result<OwnedFd> {
+/// Ensures `src_fd >= min_fd` (above `{CHILD_LOCK_FD, TREE_LOCK_FD}`) so
+/// `posix_spawn_file_actions_adddup2` NEVER collides across targets and ALWAYS clears `FD_CLOEXEC`
+/// in the child while keeping `O_CLOEXEC` on the host's own FD.
+fn relocate_fd_at_least(lock_fd: OwnedFd, min_fd: RawFd) -> io::Result<OwnedFd> {
     let raw = lock_fd.as_raw_fd();
-    if raw != forbidden {
+    if raw >= min_fd {
         return Ok(lock_fd);
     }
-    let min_fd = forbidden.saturating_add(1);
     // SAFETY: `raw` is a valid open file descriptor owned by `lock_fd`. `F_DUPFD_CLOEXEC` creates
     // a duplicate descriptor >= `min_fd` sharing the same Open File Description (preserving `flock`).
     let dup_fd = unsafe { libc::fcntl(raw, libc::F_DUPFD_CLOEXEC, min_fd) };
@@ -216,15 +225,18 @@ fn relocate_fd_off_target(lock_fd: OwnedFd, forbidden: RawFd) -> io::Result<Owne
 }
 
 /// Spawns `exe` with `args` using **`libc::posix_spawn`** directly (NEVER `posix_spawnp`, per `G3`)
-/// with `POSIX_SPAWN_CLOEXEC_DEFAULT` while transferring `guard`'s `flock` to `CHILD_LOCK_FD` (fd 3).
+/// with `POSIX_SPAWN_CLOEXEC_DEFAULT` while transferring:
+/// - `lock_guard` to `CHILD_LOCK_FD` (fd 3, sealed `FD_CLOEXEC` by child per `I-G2c`), and
+/// - `tree_guard` to `TREE_LOCK_FD` (fd 4, kept inheritable across grandchildren for orphan detection).
 ///
-/// - On `rc == 0` (`Spawned`): host immediately closes its own lock FD (`I-G2a`) before returning.
-/// - On `rc != 0` (`CleanReject`): returns the still-held [`FlockGuard`] so host can persist
-///   `CleanFailed` atomically under `flock` before releasing it!
-pub fn posix_spawn_with_lock(
+/// - On `rc == 0` (`Spawned`): host immediately closes both lock FDs (`I-G2a`) before returning.
+/// - On `rc != 0` (`CleanReject`): returns both still-held [`FlockGuard`]s so host can persist
+///   `CleanFailed` atomically under `flock` before releasing them!
+pub fn posix_spawn_with_locks(
     exe: &Path,
     args: &[String],
-    guard: FlockGuard,
+    lock_guard: FlockGuard,
+    tree_guard: FlockGuard,
 ) -> io::Result<SpawnOutcome> {
     let c_exe = CString::new(exe.as_os_str().as_bytes())
         .map_err(|_| io::Error::new(io::ErrorKind::InvalidInput, "exe path contains NUL byte"))?;
@@ -253,10 +265,15 @@ pub fn posix_spawn_with_lock(
     let mut envp: Vec<*mut c_char> = c_envs.iter().map(|s| s.as_ptr().cast_mut()).collect();
     envp.push(ptr::null_mut());
 
-    let raw_owned = guard
+    let raw_lock = lock_guard
         .into_owned_fd()
-        .ok_or_else(|| io::Error::other("FlockGuard already consumed"))?;
-    let host_fd = relocate_fd_off_target(raw_owned, CHILD_LOCK_FD)?;
+        .ok_or_else(|| io::Error::other("lock FlockGuard already consumed"))?;
+    let raw_tree = tree_guard
+        .into_owned_fd()
+        .ok_or_else(|| io::Error::other("tree FlockGuard already consumed"))?;
+    let min_safe_fd = TREE_LOCK_FD.saturating_add(1);
+    let host_lock_fd = relocate_fd_at_least(raw_lock, min_safe_fd)?;
+    let host_tree_fd = relocate_fd_at_least(raw_tree, min_safe_fd)?;
 
     let mut actions = SpawnFileActions::new()?;
     // Under POSIX_SPAWN_CLOEXEC_DEFAULT on macOS, `adddup2(fd, fd)` preserves stdin/stdout/stderr
@@ -264,7 +281,8 @@ pub fn posix_spawn_with_lock(
     actions.add_dup2(0, 0)?;
     actions.add_dup2(1, 1)?;
     actions.add_dup2(2, 2)?;
-    actions.add_dup2(host_fd.as_raw_fd(), CHILD_LOCK_FD)?;
+    actions.add_dup2(host_lock_fd.as_raw_fd(), CHILD_LOCK_FD)?;
+    actions.add_dup2(host_tree_fd.as_raw_fd(), TREE_LOCK_FD)?;
 
     let attr = SpawnAttr::new_cloexec_default()?;
 
@@ -287,46 +305,63 @@ pub fn posix_spawn_with_lock(
     drop(attr);
 
     if rc == 0 {
-        // `I-G2a`: Host MUST close its own lock FD immediately after successful `posix_spawn`.
-        drop(host_fd);
+        // `I-G2a`: Host MUST close its own lock FDs immediately after successful `posix_spawn`.
+        drop(host_lock_fd);
+        drop(host_tree_fd);
         Ok(SpawnOutcome::Spawned(pid))
     } else {
-        // Keep `flock` held so caller can persist `Intent -> CleanFailed` without releasing the lock!
+        // Keep both `flock`s held so caller can persist `Intent -> CleanFailed` without releasing locks!
         Ok(SpawnOutcome::CleanReject {
             errno: rc,
-            guard: FlockGuard {
-                fd: Some(host_fd),
+            lock_guard: FlockGuard {
+                fd: Some(host_lock_fd),
+                proof: HostLockProof::from_acquired_flock(),
+            },
+            tree_guard: FlockGuard {
+                fd: Some(host_tree_fd),
                 proof: HostLockProof::from_acquired_flock(),
             },
         })
     }
 }
 
-/// Child-side `I-G2c` hygiene + inode verification:
-/// 1. Verifies `CHILD_LOCK_FD` is open and its `(st_dev, st_ino)` matches `expected_lock_path`
-///    (prevents silently running with an unrelated inherited fd 3).
-/// 2. Immediately sets and verifies `FD_CLOEXEC` on `CHILD_LOCK_FD` so grandchildren cannot
-///    inherit the `flock`.
-pub fn child_seal_inherited_lock_fd(expected_lock_path: &Path) -> io::Result<()> {
-    let expected_meta = std::fs::metadata(expected_lock_path)?;
+fn verify_fd_matches_path_inode(fd: RawFd, expected_path: &Path, label: &str) -> io::Result<()> {
+    let expected_meta = std::fs::metadata(expected_path)?;
     let mut st: libc::stat = {
         // SAFETY: `libc::stat` is a plain C struct of integers where zero-initialization is valid.
         unsafe { std::mem::zeroed() }
     };
-    // SAFETY: `st` is a valid mutable stack `libc::stat` pointer; `fstat` writes to it if `CHILD_LOCK_FD` is open.
-    let stat_rc = unsafe { libc::fstat(CHILD_LOCK_FD, &mut st) };
+    // SAFETY: `st` is a valid mutable stack `libc::stat` pointer; `fstat` writes to it if `fd` is open.
+    let stat_rc = unsafe { libc::fstat(fd, &mut st) };
     if stat_rc < 0 {
         return Err(io::Error::last_os_error());
     }
+    // INVARIANT: macOS `st_dev` is non-negative device id (`dev_t` -> `u64` matches `MetadataExt::dev()`).
     #[allow(clippy::cast_sign_loss)]
     let fd_dev = st.st_dev as u64;
     let fd_ino = st.st_ino;
     if fd_dev != expected_meta.dev() || fd_ino != expected_meta.ino() {
-        return Err(io::Error::other(
-            "CHILD_LOCK_FD inode does not match expected request lock file",
-        ));
+        return Err(io::Error::other(format!(
+            "{label} inode does not match expected request lock file"
+        )));
     }
+    Ok(())
+}
 
+/// Child-side `I-G2c` + orphan-grandchild tree lock hygiene:
+/// 1. Verifies `CHILD_LOCK_FD` (fd 3) inode matches `expected_lock_path` and sets `FD_CLOEXEC`
+///    so grandchildren CANNOT inherit the wrapper lock (`I-G2c`).
+/// 2. Verifies `TREE_LOCK_FD` (fd 4) inode matches `expected_tree_lock_path` and ensures
+///    `FD_CLOEXEC` is CLEARED so descendant grandchildren DO inherit `tree.lock`, enabling the
+///    host to distinguish `OrphanGrandchildRunning` from a dead subtree before quarantining.
+pub fn child_seal_inherited_lock_fds(
+    expected_lock_path: &Path,
+    expected_tree_lock_path: &Path,
+) -> io::Result<()> {
+    verify_fd_matches_path_inode(CHILD_LOCK_FD, expected_lock_path, "CHILD_LOCK_FD")?;
+    verify_fd_matches_path_inode(TREE_LOCK_FD, expected_tree_lock_path, "TREE_LOCK_FD")?;
+
+    // 1. Seal wrapper lock (`FD_CLOEXEC` ON).
     // SAFETY: `CHILD_LOCK_FD` was just verified open via `fstat`.
     let flags = unsafe { libc::fcntl(CHILD_LOCK_FD, libc::F_GETFD) };
     if flags < 0 {
@@ -344,6 +379,21 @@ pub fn child_seal_inherited_lock_fd(expected_lock_path: &Path) -> io::Result<()>
         return Err(io::Error::other(
             "failed to verify FD_CLOEXEC on CHILD_LOCK_FD",
         ));
+    }
+
+    // 2. Ensure tree lock (`FD_CLOEXEC` OFF) remains inheritable by grandchildren.
+    // SAFETY: `TREE_LOCK_FD` was just verified open via `fstat`.
+    let tree_flags = unsafe { libc::fcntl(TREE_LOCK_FD, libc::F_GETFD) };
+    if tree_flags < 0 {
+        return Err(io::Error::last_os_error());
+    }
+    if (tree_flags & libc::FD_CLOEXEC) != 0 {
+        let cleared = tree_flags & !libc::FD_CLOEXEC;
+        // SAFETY: clearing `FD_CLOEXEC` on verified open `TREE_LOCK_FD` preserves grandchild inheritance.
+        let rc2 = unsafe { libc::fcntl(TREE_LOCK_FD, libc::F_SETFD, cleared) };
+        if rc2 < 0 {
+            return Err(io::Error::last_os_error());
+        }
     }
     Ok(())
 }

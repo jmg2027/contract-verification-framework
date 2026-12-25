@@ -1,6 +1,7 @@
 //! Host & child execution driver refining `nlc-v02` onto macOS (`flock` + `posix_spawn` + SQLite WAL).
 
 pub mod ledger;
+pub mod strict_vfs;
 pub mod sys;
 
 use std::fmt;
@@ -28,6 +29,7 @@ pub enum WorkerScenario {
     CrashAfterEffectBeforeReceipt,
     SlowWithGrandchild,
     HoldThenFinish,
+    KillWrapperWithLiveGrandchild,
 }
 
 impl WorkerScenario {
@@ -40,6 +42,7 @@ impl WorkerScenario {
             Self::CrashAfterEffectBeforeReceipt => "crash-after-effect-before-receipt",
             Self::SlowWithGrandchild => "slow-with-grandchild",
             Self::HoldThenFinish => "hold-then-finish",
+            Self::KillWrapperWithLiveGrandchild => "kill-wrapper-with-live-grandchild",
         }
     }
 
@@ -52,6 +55,7 @@ impl WorkerScenario {
             "crash-after-effect-before-receipt" => Some(Self::CrashAfterEffectBeforeReceipt),
             "slow-with-grandchild" => Some(Self::SlowWithGrandchild),
             "hold-then-finish" => Some(Self::HoldThenFinish),
+            "kill-wrapper-with-live-grandchild" => Some(Self::KillWrapperWithLiveGrandchild),
             _ => None,
         }
     }
@@ -64,9 +68,12 @@ pub enum HostStepOutcome {
     SpawnedChild(i32),
     /// Previous child is still alive holding `flock` (`EWOULDBLOCK`): do NOT retry or quarantine.
     ChildStillAlive,
+    /// Wrapper died (`req.lock` free), but a descendant grandchild STILL holds `tree.lock`:
+    /// host must NOT prematurely report `Quarantined` or launch colliding work until the subtree exits.
+    OrphanGrandchildRunning,
     /// `Terminal` (`Receipt`) confirmed in WAL (`C = 1`): report Ok (`U4`).
     ReportedOk,
-    /// `Started` without `Receipt` and lock is free (`C in {0, 1}`): quarantined (`C <= 1` preserved).
+    /// `Started` without `Receipt` and both locks are free (`C in {0, 1}`): quarantined (`C <= 1` preserved).
     Quarantined,
     /// Deterministic `G3` `posix_spawn` failure (`C = 0` certain): recorded as `CleanFailed`.
     CleanFailed(Option<i32>),
@@ -116,10 +123,16 @@ pub struct HostConfig {
 }
 
 impl HostConfig {
-    /// Returns the per-`req_id` lock file path (never unlinked, `I-G2b`).
+    /// Returns the per-`req_id` wrapper lock file path (never unlinked, `I-G2b`).
     #[must_use]
     pub fn lock_path(&self, req_id: &ReqId) -> PathBuf {
         self.lock_dir.join(format!("{}.lock", req_id.as_str()))
+    }
+
+    /// Returns the per-`req_id` descendant subtree lock file path (never unlinked, `I-G2b`).
+    #[must_use]
+    pub fn tree_lock_path(&self, req_id: &ReqId) -> PathBuf {
+        self.lock_dir.join(format!("{}.tree.lock", req_id.as_str()))
     }
 }
 
@@ -139,6 +152,7 @@ pub fn host_step_once(
 ) -> Result<HostStepOutcome, RuntimeError> {
     fs::create_dir_all(&cfg.lock_dir)?;
     let lock_path = cfg.lock_path(req_id);
+    let tree_lock_path = cfg.tree_lock_path(req_id);
 
     // STEP 1: Lock-Before-Read (`G2`) — lifetime-bound `FlockGuard`.
     let lock_guard = match open_and_try_lock(&lock_path)? {
@@ -164,15 +178,33 @@ pub fn host_step_once(
         }
         RecoveryAction::Quarantine => {
             drop(intent_conn);
+            // Orphan grandchild check: if wrapper died (`req.lock` free) but a descendant STILL
+            // holds `tree.lock`, refuse premature quarantine / workspace reuse until subtree exits!
+            let tree_guard = match open_and_try_lock(&tree_lock_path)? {
+                FlockAttempt::HeldByOther => {
+                    lock_guard.unlock_and_close();
+                    return Ok(HostStepOutcome::OrphanGrandchildRunning);
+                }
+                FlockAttempt::Acquired(g) => g,
+            };
             if !row.quarantined {
                 let mut barrier_conn = open_child_barrier_connection(&cfg.db_path)?;
                 mark_quarantined(&mut barrier_conn, req_id)?;
                 drop(barrier_conn);
             }
+            tree_guard.unlock_and_close();
             lock_guard.unlock_and_close();
             Ok(HostStepOutcome::Quarantined)
         }
         RecoveryAction::WriteIntentThenSpawn => {
+            let tree_guard = match open_and_try_lock(&tree_lock_path)? {
+                FlockAttempt::HeldByOther => {
+                    drop(intent_conn);
+                    lock_guard.unlock_and_close();
+                    return Ok(HostStepOutcome::OrphanGrandchildRunning);
+                }
+                FlockAttempt::Acquired(g) => g,
+            };
             // Write `Intent` with `synchronous=NORMAL` (+ `checkpoint_fullfsync=ON`),
             // then close SQLite BEFORE `posix_spawn`!
             transition_state(
@@ -183,11 +215,34 @@ pub fn host_step_once(
                 None,
             )?;
             drop(intent_conn);
-            spawn_after_intent(cfg, req_id, &lock_path, scenario, lock_guard)
+            spawn_after_intent(
+                cfg,
+                req_id,
+                &lock_path,
+                &tree_lock_path,
+                scenario,
+                lock_guard,
+                tree_guard,
+            )
         }
         RecoveryAction::SpawnFromIntent => {
             drop(intent_conn);
-            spawn_after_intent(cfg, req_id, &lock_path, scenario, lock_guard)
+            let tree_guard = match open_and_try_lock(&tree_lock_path)? {
+                FlockAttempt::HeldByOther => {
+                    lock_guard.unlock_and_close();
+                    return Ok(HostStepOutcome::OrphanGrandchildRunning);
+                }
+                FlockAttempt::Acquired(g) => g,
+            };
+            spawn_after_intent(
+                cfg,
+                req_id,
+                &lock_path,
+                &tree_lock_path,
+                scenario,
+                lock_guard,
+                tree_guard,
+            )
         }
     }
 }
@@ -196,34 +251,42 @@ fn spawn_after_intent(
     cfg: &HostConfig,
     req_id: &ReqId,
     lock_path: &Path,
+    tree_lock_path: &Path,
     scenario: WorkerScenario,
     lock_guard: FlockGuard,
+    tree_guard: FlockGuard,
 ) -> Result<HostStepOutcome, RuntimeError> {
     let args = vec![
         "--worker".to_owned(),
         cfg.db_path.to_string_lossy().into_owned(),
         req_id.as_str().to_owned(),
         lock_path.to_string_lossy().into_owned(),
+        tree_lock_path.to_string_lossy().into_owned(),
         cfg.effect_log_path.to_string_lossy().into_owned(),
         scenario.as_arg().to_owned(),
     ];
 
-    // On `Spawned`: `lock_guard`'s host FD is closed immediately (`I-G2a`).
-    // On `CleanReject`: `lock_guard` is returned STILL HELD so `CleanFailed` commits under `flock`!
-    let outcome = sys::posix_spawn_with_lock(&cfg.worker_exe, &args, lock_guard)?;
+    // On `Spawned`: both host lock FDs are closed immediately (`I-G2a`).
+    // On `CleanReject`: both guards are returned STILL HELD so `CleanFailed` commits under `flock`!
+    let outcome = sys::posix_spawn_with_locks(&cfg.worker_exe, &args, lock_guard, tree_guard)?;
     match outcome {
         SpawnOutcome::Spawned(pid) => match plan_post_spawn(None) {
             PostSpawnAction::AwaitChildCompletion
             | PostSpawnAction::KeepIntentRetryLater
             | PostSpawnAction::RecordCleanFailed => Ok(HostStepOutcome::SpawnedChild(pid)),
         },
-        SpawnOutcome::CleanReject { errno, guard } => match plan_post_spawn(Some(errno)) {
+        SpawnOutcome::CleanReject {
+            errno,
+            lock_guard,
+            tree_guard,
+        } => match plan_post_spawn(Some(errno)) {
             PostSpawnAction::AwaitChildCompletion | PostSpawnAction::KeepIntentRetryLater => {
-                guard.unlock_and_close();
+                tree_guard.unlock_and_close();
+                lock_guard.unlock_and_close();
                 Ok(HostStepOutcome::TransientRetryable(errno))
             }
             PostSpawnAction::RecordCleanFailed => {
-                // Persist `CleanFailed` WHILE STILL HOLDING `guard` (`flock`), then explicitly unlock & close.
+                // Persist `CleanFailed` WHILE STILL HOLDING both `flock`s, then explicitly unlock & close.
                 let mut barrier_conn = open_child_barrier_connection(&cfg.db_path)?;
                 transition_state(
                     &mut barrier_conn,
@@ -233,7 +296,8 @@ fn spawn_after_intent(
                     Some(errno),
                 )?;
                 drop(barrier_conn);
-                guard.unlock_and_close();
+                tree_guard.unlock_and_close();
+                lock_guard.unlock_and_close();
                 Ok(HostStepOutcome::CleanFailed(Some(errno)))
             }
         },
@@ -269,6 +333,12 @@ pub fn host_run_to_resolution(
                 }
                 thread::sleep(Duration::from_millis(15));
             }
+            HostStepOutcome::OrphanGrandchildRunning => {
+                if started_at.elapsed() >= timeout {
+                    return Ok(HostStepOutcome::OrphanGrandchildRunning);
+                }
+                thread::sleep(Duration::from_millis(15));
+            }
             HostStepOutcome::TransientRetryable(errno) => {
                 if started_at.elapsed() >= timeout {
                     return Ok(HostStepOutcome::TransientRetryable(errno));
@@ -294,11 +364,14 @@ pub fn run_worker_process(
     db_path: &Path,
     req_id: &ReqId,
     lock_path: &Path,
+    tree_lock_path: &Path,
     effect_log_path: &Path,
     scenario: WorkerScenario,
 ) -> Result<(), RuntimeError> {
-    // `I-G2c`: verify inode and immediately set FD_CLOEXEC before spawning any grandchild.
-    sys::child_seal_inherited_lock_fd(lock_path)?;
+    // `I-G2c` + orphan-grandchild tree lock hygiene:
+    // - seal `CHILD_LOCK_FD` (fd 3) with `FD_CLOEXEC` (wrapper-only)
+    // - keep `TREE_LOCK_FD` (fd 4) WITHOUT `FD_CLOEXEC` (inherited by grandchildren)
+    sys::child_seal_inherited_lock_fds(lock_path, tree_lock_path)?;
 
     if scenario == WorkerScenario::CrashBeforeStarted {
         sys::raise_sigkill_now();
@@ -308,6 +381,13 @@ pub fn run_worker_process(
     transition_state(&mut conn, req_id, WalState::Intent, WalState::Started, None)?;
 
     if scenario == WorkerScenario::CrashAfterStartedBeforeEffect {
+        sys::raise_sigkill_now();
+    }
+
+    if scenario == WorkerScenario::KillWrapperWithLiveGrandchild {
+        // Spawn a grandchild that inherits `TREE_LOCK_FD` (fd 4) while NOT inheriting
+        // `CHILD_LOCK_FD` (fd 3), then immediately kill ONLY the wrapper via `SIGKILL`.
+        let _grandchild = Command::new("/bin/sleep").arg("0.6").spawn()?;
         sys::raise_sigkill_now();
     }
 

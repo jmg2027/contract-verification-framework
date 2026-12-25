@@ -13,15 +13,24 @@ fn main() -> ExitCode {
     let args: Vec<String> = env::args().collect();
     match args.get(1).map(String::as_str) {
         Some("--worker") => {
-            let (Some(db), Some(req_raw), Some(lock_path), Some(log), Some(scen_raw)) = (
+            let (
+                Some(db),
+                Some(req_raw),
+                Some(lock_path),
+                Some(tree_lock_path),
+                Some(log),
+                Some(scen_raw),
+            ) = (
                 args.get(2),
                 args.get(3),
                 args.get(4),
                 args.get(5),
                 args.get(6),
-            ) else {
+                args.get(7),
+            )
+            else {
                 eprintln!(
-                    "usage: nlc-macos-ref --worker <db> <req_id> <lock_path> <effect_log> <scenario>"
+                    "usage: nlc-macos-ref --worker <db> <req_id> <lock_path> <tree_lock_path> <effect_log> <scenario>"
                 );
                 return ExitCode::from(2);
             };
@@ -37,6 +46,7 @@ fn main() -> ExitCode {
                 &PathBuf::from(db),
                 &req_id,
                 &PathBuf::from(lock_path),
+                &PathBuf::from(tree_lock_path),
                 &PathBuf::from(log),
                 scenario,
             ) {

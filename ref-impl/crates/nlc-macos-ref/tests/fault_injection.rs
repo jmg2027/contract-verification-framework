@@ -21,6 +21,7 @@ use nlc_macos_ref::ledger::{
     LedgerError, init_database, open_child_barrier_connection, open_host_intent_connection,
     read_row, transition_state,
 };
+use nlc_macos_ref::strict_vfs::{ScopedFullfsyncFaultGuard, strict_fullfsync_call_count};
 use nlc_macos_ref::sys::{
     FlockAttempt, open_and_try_lock, verify_bundled_upstream_sqlite, waitpid_reap,
 };
@@ -384,4 +385,92 @@ fn test_10_db_rejects_split_brain_terminal_after_quarantine() {
         matches!(err, Err(LedgerError::AlreadyQuarantined)),
         "expected AlreadyQuarantined split-brain guard, got {err:?}"
     );
+}
+
+#[test]
+fn test_11_orphan_grandchild_detected_before_quarantine() {
+    let tmp = TempTestDir::new("orphan-grandchild-guard");
+    let cfg = tmp.host_config();
+    let req = ReqId::parse("req-orphan-gc").unwrap();
+
+    // Worker writes `Started`, spawns `/bin/sleep 0.6` grandchild inheriting `tree.lock` (fd 4)
+    // but NOT `req.lock` (fd 3), then wrapper immediately terminates via `SIGKILL`.
+    let step1 = host_step_once(&cfg, &req, WorkerScenario::KillWrapperWithLiveGrandchild)
+        .expect("spawn wrapper");
+    let HostStepOutcome::SpawnedChild(pid) = step1 else {
+        panic!("expected SpawnedChild, got {step1:?}");
+    };
+    let status = waitpid_reap(pid).expect("reap killed wrapper");
+    assert_ne!(status, 0, "expected SIGKILL non-zero status");
+
+    // Wrapper is dead -> `req.lock` is FREE, yet orphan grandchild is STILL alive holding `tree.lock`!
+    // Host MUST observe `OrphanGrandchildRunning` (refusing premature `Quarantined` / workspace reuse).
+    let probe = host_step_once(&cfg, &req, WorkerScenario::Normal).expect("probe orphan");
+    assert_eq!(probe, HostStepOutcome::OrphanGrandchildRunning);
+
+    // Once the orphan grandchild exits (~0.6s), `host_run_to_resolution` cleanly converges to `Quarantined`.
+    let resolved =
+        host_run_to_resolution(&cfg, &req, WorkerScenario::Normal, Duration::from_secs(5))
+            .expect("converge after orphan exits");
+    assert_eq!(resolved, HostStepOutcome::Quarantined);
+    assert_eq!(
+        count_external_effects(&cfg.effect_log_path, &req).unwrap(),
+        0
+    );
+}
+
+#[test]
+fn test_12_strict_vfs_executes_fullfsync_and_fails_closed_no_fallback() {
+    let tmp = TempTestDir::new("strict-vfs-fullfsync");
+    let cfg = tmp.host_config();
+    let _snap = init_database(&cfg.db_path).expect("init_database");
+
+    let req_ok = ReqId::parse("req-vfs-ok").unwrap();
+    let before = strict_fullfsync_call_count();
+    let mut barrier = open_child_barrier_connection(&cfg.db_path).expect("open strict vfs barrier");
+    transition_state(
+        &mut barrier,
+        &req_ok,
+        WalState::Unissued,
+        WalState::Intent,
+        None,
+    )
+    .expect("intent write via strict vfs");
+    transition_state(
+        &mut barrier,
+        &req_ok,
+        WalState::Intent,
+        WalState::Started,
+        None,
+    )
+    .expect("started barrier via strict vfs");
+    let after = strict_fullfsync_call_count();
+    assert!(
+        after > before,
+        "expected direct F_FULLFSYNC calls via nlc_strict_fullfsync (before={before}, after={after})"
+    );
+
+    // Inject F_FULLFSYNC error on THIS thread only: MUST fail closed with SQLITE_IOERR_FSYNC
+    // instead of silently falling back to `fsync()` and returning SQLITE_OK!
+    let req_fail = ReqId::parse("req-vfs-fail").unwrap();
+    let _fault = ScopedFullfsyncFaultGuard::activate();
+    let err = transition_state(
+        &mut barrier,
+        &req_fail,
+        WalState::Unissued,
+        WalState::Intent,
+        None,
+    );
+    match err {
+        Err(LedgerError::Sqlite(rusqlite::Error::SqliteFailure(f, _))) => {
+            assert_eq!(
+                f.extended_code,
+                rusqlite::ffi::SQLITE_IOERR_FSYNC,
+                "expected SQLITE_IOERR_FSYNC ({}), got extended_code={}",
+                rusqlite::ffi::SQLITE_IOERR_FSYNC,
+                f.extended_code
+            );
+        }
+        other => panic!("expected fail-closed SQLITE_IOERR_FSYNC, got {other:?}"),
+    }
 }

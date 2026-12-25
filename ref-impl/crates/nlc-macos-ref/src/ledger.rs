@@ -13,7 +13,7 @@ use nlc_core::{
     DurabilityError, ReqId, SqlitePragmaSnapshot, WalState, validate_child_barrier_pragmas,
     validate_host_intent_pragmas,
 };
-use rusqlite::{Connection, ErrorCode, OptionalExtension, params};
+use rusqlite::{Connection, ErrorCode, OpenFlags, OptionalExtension, params};
 
 const DEFAULT_BUSY_TIMEOUT_MS: u64 = 5_000;
 const MAX_BUSY_RETRIES: u32 = 24;
@@ -205,10 +205,16 @@ pub fn open_host_intent_connection(db_path: &Path) -> Result<Connection, LedgerE
 }
 
 /// Opens a child barrier connection (`synchronous = FULL`, `fullfsync = ON`,
-/// `checkpoint_fullfsync = ON`, `journal_size_limit = 64 MiB`, `WAL`, `busy_timeout = 5000ms`),
-/// validated fail-closed via [`validate_child_barrier_pragmas`].
+/// `checkpoint_fullfsync = ON`, `journal_size_limit = 64 MiB`, `WAL`, `busy_timeout = 5000ms`)
+/// over the custom `"nlc_strict_fullfsync"` VFS (direct `F_FULLFSYNC` with ZERO silent `fsync()`
+/// fallback), validated fail-closed via [`validate_child_barrier_pragmas`].
 pub fn open_child_barrier_connection(db_path: &Path) -> Result<Connection, LedgerError> {
-    let conn = Connection::open(db_path)?;
+    crate::strict_vfs::ensure_strict_vfs_registered()?;
+    let conn = Connection::open_with_flags_and_vfs(
+        db_path,
+        OpenFlags::default(),
+        crate::strict_vfs::STRICT_VFS_NAME,
+    )?;
     conn.busy_timeout(Duration::from_millis(DEFAULT_BUSY_TIMEOUT_MS))?;
     ensure_wal_mode(&conn)?;
     with_busy_retry(|| {
